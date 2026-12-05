@@ -97,12 +97,6 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:12px}
 .liq{display:flex;justify-content:space-between;align-items:center;background:var(--accent-soft);border-radius:var(--radius-sm);padding:14px 16px;margin:8px 0 14px}
 .liq span{font-weight:600}
 .liq b{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--accent)}
-.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:-4px 0 14px}
-.cmp div{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 14px}
-.cmp span{display:block;font-size:12.5px;color:var(--muted)}
-.cmp b{font-family:var(--mono);font-size:17px;font-weight:600}
-.cmp .dif.falta{background:var(--neg-soft);border-color:transparent}.cmp .dif.falta b{color:var(--neg)}
-.cmp .dif.ok b{color:var(--accent)}
 .bases{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;font-size:12px}
 .bases div{background:var(--surface-2);padding:9px 10px}
 .bases span{display:block;color:var(--muted)}
@@ -238,16 +232,8 @@ details.memo[open] summary::after{content:"−"}
         <div class="field"><label for="pensao">Pensão alimentícia judicial</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="pensao" placeholder="0,00"></div><small>Descontada e dedutível do IR.</small></div>
       </div>
     </section>
-
-    <section class="card">
-      <h2>Conferência com o pagamento</h2>
-      <p class="hint">Informe o que a empresa pagou para ver a diferença e levar no PDF.</p>
-      <div class="grid">
-        <div class="field full"><label for="valorPago">Valor líquido que a empresa pagou</label><div class="prefix"><span>R$</span><input type="text" inputmode="numeric" class="num" id="valorPago" data-moeda placeholder="0,00"></div><small>O valor que caiu na conta ou consta como líquido no holerite da empresa.</small></div>
-        <div class="field full"><label for="obs">Observações</label><textarea id="obs" rows="3" placeholder="Ex.: horas extras do cartão de ponto não pagas"></textarea></div>
-      </div>
-    </section>
   </form>
+
 
   <aside class="slip-col" id="holeriteCol">
     <div class="card slip" id="holerite">
@@ -263,11 +249,6 @@ details.memo[open] summary::after{content:"−"}
         <tbody id="linhas"><tr><td colspan="5" class="empty">Informe o salário mensal para gerar o holerite.</td></tr></tbody>
       </table></div>
       <div class="liq"><span>Líquido a receber</span><b id="liquido">R$ 0,00</b></div>
-      <div class="cmp" id="comparacao" hidden>
-        <div><span>Pago pela empresa</span><b id="cPago">R$ 0,00</b></div>
-        <div class="dif" id="cDifBox"><span id="cDifLabel">Diferença a receber</span><b id="cDif">R$ 0,00</b></div>
-      </div>
-      <p class="note" id="cVtAviso" hidden style="margin:-6px 2px 14px"></p>
       <div class="bases">
         <div><span>Salário-base</span><b id="bSal">0,00</b></div>
         <div><span>Sal. contrib. INSS</span><b id="bInss">0,00</b></div>
@@ -304,7 +285,7 @@ details.memo[open] summary::after{content:"−"}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.3.0';
+const APP_VERSION = 'v2.4.0';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas 2026 ===== */
@@ -407,7 +388,7 @@ function ler() {
     horas50: gh('horas50'), horas100: gh('horas100'), horasNoturnas: gh('horasNoturnas'), horaReduzida: $('horaReduzida').checked,
     domingos: g('domingos'), valorDomingo: g('valorDomingo'),
     usaVT: vtAtivo, diasVT: g('diasVT'), valorIda: g('valorIda'), valorVolta: g('valorVolta'), vtNoHolerite: $('vtNoHolerite').checked,
-    dependentes: Math.floor(g('dependentes') || 0), pensao: g('pensao'), valorPago: g('valorPago')
+    dependentes: Math.floor(g('dependentes') || 0), pensao: g('pensao')
   };
 }
 
@@ -462,11 +443,6 @@ function calcular(d) {
 }
 
 /* ===== memória de cálculo (texto puro: tela + PDF) ===== */
-function comparar(c) {
-  const pago = c.d.valorPago;
-  if (!(pago > 0)) return null;
-  return { pago, dif: r2(c.liquido - pago) };
-}
 function memoria(c) {
   const d = c.d, ir = c.ir, S = [];
   const vh4 = 'R$ ' + c.vh.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -557,25 +533,13 @@ function render() {
   $('bIr').textContent = fmt(c.ir.base); $('bFaixa').textContent = c.ir.aliq ? pct(c.ir.aliq) : 'Isento';
   $('btnPdf').disabled = false;
 
-  // comparação com o pago
-  const cmp = comparar(c);
-  $('comparacao').hidden = !cmp;
-  if (cmp) {
-    $('cPago').textContent = brl(cmp.pago);
-    $('cDif').textContent = brl(Math.abs(cmp.dif));
-    $('cDifLabel').textContent = cmp.dif > 0 ? 'Diferença a receber' : cmp.dif < 0 ? 'Pago acima do calculado' : 'Sem diferença';
-    $('cDifBox').className = 'dif ' + (cmp.dif > 0 ? 'falta' : 'ok');
-  }
-  const vtAviso = cmp && d.usaVT && d.vtNoHolerite && c.vtCusto;
-  $('cVtAviso').hidden = !vtAviso;
-  if (vtAviso) $('cVtAviso').textContent = `O líquido inclui ${brl(c.vtCusto)} de vale-transporte. Se a empresa dá o VT em cartão, desmarque "Mostrar o valor do vale como provento".`;
   $('memoBody').innerHTML = memoria(c).map(sec => `<h3>${esc(sec.t)}</h3>` + sec.l.map(x => `<p>${esc(x)}</p>`).join('')).join('');
 }
 
 /* ===== estado / eventos ===== */
 let vtAtivo = false;
 const KEY = 'holerite:v2';
-const CAMPOS = ['empresa','funcionario','cargo','competencia','salario','divisor','horasDia','diasPagos','diasUteis','dsrDias','horas50','horas100','horasNoturnas','horaReduzida','domingos','valorDomingo','diasVT','valorIda','valorVolta','vtNoHolerite','dependentes','pensao','valorPago','obs'];
+const CAMPOS = ['empresa','funcionario','cargo','competencia','salario','divisor','horasDia','diasPagos','diasUteis','dsrDias','horas50','horas100','horasNoturnas','horaReduzida','domingos','valorDomingo','diasVT','valorIda','valorVolta','vtNoHolerite','dependentes','pensao'];
 function setVT(on) {
   vtAtivo = on;
   document.querySelectorAll('[data-vt]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vt === 's') === on)));
@@ -665,14 +629,14 @@ async function loadPdfLibs() {
   if (!window.jspdf.jsPDF.API.autoTable) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
 }
 function gerarPDF() {
-  const d = ler(), c = calcular(d), cmp = comparar(c);
+  const d = ler(), c = calcular(d);
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const W = 210, M = 14, CW = W - 2 * M;
   const VERDE = [14, 107, 80], TINTA = [27, 36, 48], CINZA = [94, 104, 117], VERM = [180, 55, 43], LINHA = [227, 223, 213];
   let y = 16;
   const espaco = h => { if (y + h > 282) { doc.addPage(); y = 16; } };
-  const titulo = t => { espaco(14); y += 4; doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...TINTA); doc.text(t, M, y); y += 2; doc.setDrawColor(...LINHA); doc.line(M, y, W - M, y); y += 5; };
+  const titulo = t => { espaco(26); y += 4; doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...TINTA); doc.text(t, M, y); y += 2; doc.setDrawColor(...LINHA); doc.line(M, y, W - M, y); y += 5; };
   const texto = (t, opt = {}) => {
     doc.setFont('helvetica', opt.bold ? 'bold' : 'normal'); doc.setFontSize(opt.size || 9.5); doc.setTextColor(...(opt.cor || TINTA));
     t = String(t).replace(/\u2212/g, '-'); // fonte padrão do PDF não tem o sinal de menos tipográfico
@@ -686,7 +650,7 @@ function gerarPDF() {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...TINTA);
   doc.text('Demonstrativo de cálculo salarial', M, y); y += 6;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...CINZA);
-  doc.text('Conferência do pagamento com base na legislação vigente em 2026', M, y); y += 8;
+  doc.text('Cálculo com base na legislação vigente em 2026', M, y); y += 8;
   doc.autoTable({
     startY: y, margin: { left: M, right: M }, theme: 'plain', styles: { fontSize: 9.5, cellPadding: 1.2, textColor: TINTA },
     columnStyles: { 0: { textColor: CINZA, cellWidth: 30 }, 2: { textColor: CINZA, cellWidth: 26 } },
@@ -699,22 +663,15 @@ function gerarPDF() {
   y = doc.lastAutoTable.finalY + 6;
 
   // resumo / diferença
-  const caixas = cmp
-    ? [['Líquido calculado', brl(c.liquido), TINTA], ['Pago pela empresa', brl(cmp.pago), TINTA], [cmp.dif > 0 ? 'Diferença a receber' : cmp.dif < 0 ? 'Pago acima do calculado' : 'Sem diferença', brl(Math.abs(cmp.dif)), cmp.dif > 0 ? VERM : VERDE]]
-    : [['Líquido calculado', brl(c.liquido), VERDE], ['Total de proventos', brl(c.totProv), TINTA], ['Total de descontos', brl(c.totDesc), TINTA]];
+  const caixas = [['Líquido calculado', brl(c.liquido), VERDE], ['Total de proventos', brl(c.totProv), TINTA], ['Total de descontos', brl(c.totDesc), TINTA]];
   const bw = (CW - 8) / 3;
   caixas.forEach((b, i) => {
     const x = M + i * (bw + 4);
-    const destaque = i === 2 && cmp && cmp.dif > 0;
-    doc.setFillColor(...(destaque ? [251, 234, 231] : [244, 242, 236])); doc.roundedRect(x, y, bw, 18, 2, 2, 'F');
+    doc.setFillColor(244, 242, 236); doc.roundedRect(x, y, bw, 18, 2, 2, 'F');
     doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...CINZA); doc.text(b[0], x + 4, y + 6);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...b[2]); doc.text(b[1], x + 4, y + 13.5);
   });
   y += 24;
-  if (cmp && cmp.dif > 0) {
-    texto(`Pelo cálculo abaixo, o valor líquido devido na competência é ${brl(c.liquido)}. A empresa pagou ${brl(cmp.pago)}, uma diferença de ${brl(cmp.dif)} a favor do funcionário.`, { lh: 4.8 });
-    y += 2;
-  }
   if (d.usaVT && d.vtNoHolerite && c.vtCusto) { texto(`O líquido calculado inclui ${brl(c.vtCusto)} de vale-transporte pago junto com o salário.`, { size: 8.5, cor: CINZA }); y += 2; }
 
   // holerite calculado
@@ -759,11 +716,9 @@ function gerarPDF() {
   titulo('4. Bases legais');
   BASES_LEGAIS.forEach(b => texto('• ' + b, { size: 9, cor: [60, 68, 80] }));
 
-  const obs = $('obs').value.trim();
-  if (obs) { titulo('5. Observações'); texto(obs, { size: 9.5 }); }
 
   y += 4;
-  texto('Este demonstrativo é uma simulação feita com as tabelas oficiais de 2026 e os dados informados acima. Convenção ou acordo coletivo da categoria pode prever percentuais maiores. Para contestar, apresente este documento ao RH da empresa junto com o holerite recebido e o cartão de ponto; se não houver acordo, procure o sindicato da categoria ou a Justiça do Trabalho.', { size: 8.5, cor: CINZA, lh: 4.2 });
+  texto('Este demonstrativo é uma simulação feita com as tabelas oficiais de 2026 e os dados informados acima. Convenção ou acordo coletivo da categoria pode prever percentuais maiores. Para conferir um pagamento, compare com o holerite recebido e o cartão de ponto.', { size: 8.5, cor: CINZA, lh: 4.2 });
 
   // rodapé em todas as páginas
   const n = doc.getNumberOfPages();
