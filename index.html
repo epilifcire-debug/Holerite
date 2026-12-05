@@ -60,6 +60,7 @@ form .card{padding:18px 18px 6px;margin-bottom:16px}
 .field label{display:flex;gap:8px;align-items:baseline;font-size:13.5px;font-weight:500;margin-bottom:6px}
 .code{font-family:var(--mono);font-size:11.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:0 6px;font-weight:500}
 .field small{display:block;color:var(--muted);font-size:12.5px;margin-top:5px;line-height:1.4}
+textarea{width:100%;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;resize:vertical}
 input[type=text],input[type=month],select{width:100%;height:44px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;transition:border-color .15s ease}
 input.num{font-family:var(--mono)}
 input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -96,6 +97,12 @@ tr.tot td{font-weight:600;border-bottom:0;padding-top:12px}
 .liq{display:flex;justify-content:space-between;align-items:center;background:var(--accent-soft);border-radius:var(--radius-sm);padding:14px 16px;margin:8px 0 14px}
 .liq span{font-weight:600}
 .liq b{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--accent)}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:-4px 0 14px}
+.cmp div{border:1px solid var(--line);border-radius:var(--radius-sm);padding:10px 14px}
+.cmp span{display:block;font-size:12.5px;color:var(--muted)}
+.cmp b{font-family:var(--mono);font-size:17px;font-weight:600}
+.cmp .dif.falta{background:var(--neg-soft);border-color:transparent}.cmp .dif.falta b{color:var(--neg)}
+.cmp .dif.ok b{color:var(--accent)}
 .bases{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;font-size:12px}
 .bases div{background:var(--surface-2);padding:9px 10px}
 .bases span{display:block;color:var(--muted)}
@@ -231,6 +238,15 @@ details.memo[open] summary::after{content:"−"}
         <div class="field"><label for="pensao">Pensão alimentícia judicial</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="pensao" placeholder="0,00"></div><small>Descontada e dedutível do IR.</small></div>
       </div>
     </section>
+
+    <section class="card">
+      <h2>Conferência com o pagamento</h2>
+      <p class="hint">Informe o que a empresa pagou para ver a diferença e levar no PDF.</p>
+      <div class="grid">
+        <div class="field full"><label for="valorPago">Valor líquido que a empresa pagou</label><div class="prefix"><span>R$</span><input type="text" inputmode="numeric" class="num" id="valorPago" data-moeda placeholder="0,00"></div><small>O valor que caiu na conta ou consta como líquido no holerite da empresa.</small></div>
+        <div class="field full"><label for="obs">Observações</label><textarea id="obs" rows="3" placeholder="Ex.: horas extras do cartão de ponto não pagas"></textarea></div>
+      </div>
+    </section>
   </form>
 
   <aside class="slip-col" id="holeriteCol">
@@ -247,6 +263,11 @@ details.memo[open] summary::after{content:"−"}
         <tbody id="linhas"><tr><td colspan="5" class="empty">Informe o salário mensal para gerar o holerite.</td></tr></tbody>
       </table></div>
       <div class="liq"><span>Líquido a receber</span><b id="liquido">R$ 0,00</b></div>
+      <div class="cmp" id="comparacao" hidden>
+        <div><span>Pago pela empresa</span><b id="cPago">R$ 0,00</b></div>
+        <div class="dif" id="cDifBox"><span id="cDifLabel">Diferença a receber</span><b id="cDif">R$ 0,00</b></div>
+      </div>
+      <p class="note" id="cVtAviso" hidden style="margin:-6px 2px 14px"></p>
       <div class="bases">
         <div><span>Salário-base</span><b id="bSal">0,00</b></div>
         <div><span>Sal. contrib. INSS</span><b id="bInss">0,00</b></div>
@@ -262,7 +283,7 @@ details.memo[open] summary::after{content:"−"}
       <div class="actions">
         <button class="btn primary" type="button" id="btnPdf" disabled>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
-          Baixar PDF
+          Baixar demonstrativo (PDF)
         </button>
         <button class="btn" type="button" id="btnLimpar">Limpar campos</button>
       </div>
@@ -283,7 +304,7 @@ details.memo[open] summary::after{content:"−"}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.2.0';
+const APP_VERSION = 'v2.3.0';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas 2026 ===== */
@@ -386,7 +407,7 @@ function ler() {
     horas50: gh('horas50'), horas100: gh('horas100'), horasNoturnas: gh('horasNoturnas'), horaReduzida: $('horaReduzida').checked,
     domingos: g('domingos'), valorDomingo: g('valorDomingo'),
     usaVT: vtAtivo, diasVT: g('diasVT'), valorIda: g('valorIda'), valorVolta: g('valorVolta'), vtNoHolerite: $('vtNoHolerite').checked,
-    dependentes: Math.floor(g('dependentes') || 0), pensao: g('pensao')
+    dependentes: Math.floor(g('dependentes') || 0), pensao: g('pensao'), valorPago: g('valorPago')
   };
 }
 
@@ -440,6 +461,71 @@ function calcular(d) {
   return { L, totProv, totDesc, liquido: r2(totProv - totDesc), vh, vd, hNot, valDia, variaveis, dsr, salBase, rendTrib, inss, ir, fgts, vtCusto, vtDesc, d };
 }
 
+/* ===== memória de cálculo (texto puro: tela + PDF) ===== */
+function comparar(c) {
+  const pago = c.d.valorPago;
+  if (!(pago > 0)) return null;
+  return { pago, dif: r2(c.liquido - pago) };
+}
+function memoria(c) {
+  const d = c.d, ir = c.ir, S = [];
+  const vh4 = 'R$ ' + c.vh.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+  const ref = [`Hora normal: ${brl(d.salario)} ÷ ${d.divisor} h = ${vh4}`, `Dia: ${brl(d.salario)} ÷ 30 = ${brl(r2(c.vd))}`];
+  if (d.diasPagos < 30) ref.push(`Salário-base proporcional: ${brl(r2(c.vd))} × ${numRef(d.diasPagos)} dias = ${brl(c.salBase)}`);
+  [['Horas extras 50%', d.horas50, 1.5], ['Horas extras 100%', d.horas100, 2]].forEach(([n, h, f]) => {
+    if (h) ref.push(`${n}: ${fmtHM(h)} (${h.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} h) × ${vh4} × ${numRef(f)} = ${brl(r2(h * c.vh * f))}`);
+  });
+  if (d.horasNoturnas) {
+    if (d.horaReduzida) ref.push(`Hora noturna reduzida: ${fmtHM(d.horasNoturnas)} × 8/7 = ${fmtHM(c.hNot)}`);
+    ref.push(`Adicional noturno: ${fmtHM(c.hNot)} × ${vh4} × 20% = ${brl(r2(c.hNot * c.vh * 0.2))}`);
+  }
+  if (d.domingos) ref.push(`Domingos/feriados: ${numRef(d.domingos)} × ${brl(r2(c.valDia))} ${d.valorDomingo > 0 ? '(valor fixo informado)' : '(jornada × hora × 2)'} = ${brl(r2(d.domingos * c.valDia))}`);
+  if (c.dsr) ref.push(`DSR: ${brl(r2(c.variaveis))} ÷ ${numRef(d.diasUteis)} dias úteis × ${numRef(d.dsrDias)} domingos/feriados = ${brl(c.dsr)}`);
+  else if (c.variaveis && !d.diasUteis) ref.push('DSR não calculado: dias úteis do mês não informados.');
+  S.push({ t: 'Valores de referência e proventos', l: ref });
+
+  const inss = c.inss.faixas.map(f => `${brl(f.de)} a ${brl(f.ate)} × ${pct(f.aliq)} = ${brl(r2(f.valor))}`);
+  inss.push(`Total: ${brl(c.inss.valor)} sobre ${brl(c.inss.salContrib)} (alíquota efetiva ${pct(r2((c.rendTrib ? c.inss.valor / c.rendTrib : 0) * 10000) / 10000)})`);
+  S.push({ t: 'INSS (tabela progressiva' + (c.inss.teto ? ', limitado ao teto de ' + brl(8475.55) : '') + ')', l: inss });
+
+  S.push({ t: 'IRRF', l: [
+    `Rendimentos tributáveis: ${brl(c.rendTrib)}`,
+    `Dedução ${ir.usaSimpl ? 'simplificada' : 'legal (INSS' + (d.dependentes ? ' + ' + d.dependentes + ' dependente(s)' : '') + (d.pensao ? ' + pensão' : '') + ')'}: ${brl(ir.deducao)}${ir.usaSimpl ? ' (mais vantajosa que a legal, ' + brl(ir.legal) + ')' : ''}`,
+    `Base: ${brl(ir.base)} × ${pct(ir.aliq)} − ${brl(ir.ded)} = ${brl(ir.bruto)}`,
+    `Redução da Lei 15.270/2025: − ${brl(ir.reducao)}${c.rendTrib <= 5000 ? ' (isento até R$ 5.000)' : c.rendTrib <= 7350 ? ' (redução parcial até R$ 7.350)' : ' (sem redução acima de R$ 7.350)'}`,
+    `IRRF a reter: ${brl(ir.valor)}`
+  ] });
+  if (d.usaVT) S.push({ t: 'Vale-transporte', l: [
+    `Custo: ${numRef(d.diasVT)} dias × ${brl(r2(d.valorIda + d.valorVolta))} = ${brl(c.vtCusto)}`,
+    `Desconto: menor valor entre 6% do salário-base (${brl(r2(c.salBase * 0.06))}) e o custo = ${brl(c.vtDesc)}`
+  ] });
+  S.push({ t: 'FGTS', l: [`${brl(c.rendTrib)} × 8% = ${brl(c.fgts)} (depósito da empresa, não é descontado do salário)`] });
+  return S;
+}
+function dadosInformados(d) {
+  const L = [
+    ['Salário mensal', brl(d.salario)], ['Divisor de horas', d.divisor + ' h'],
+    ['Jornada diária', d.horasDia ? fmtHM(d.horasDia) : '—'], ['Dias pagos', numRef(d.diasPagos)],
+    ['Dias úteis do mês', d.diasUteis ? numRef(d.diasUteis) : '—'], ['Domingos e feriados do mês', d.dsrDias ? numRef(d.dsrDias) : '—'],
+    ['Horas extras 50%', d.horas50 ? fmtHM(d.horas50) : '—'], ['Horas extras 100%', d.horas100 ? fmtHM(d.horas100) : '—'],
+    ['Horas noturnas', d.horasNoturnas ? fmtHM(d.horasNoturnas) + (d.horaReduzida ? ' (relógio, convertidas)' : '') : '—'],
+    ['Domingos/feriados trabalhados', d.domingos ? numRef(d.domingos) + (d.valorDomingo > 0 ? ' × ' + brl(d.valorDomingo) : '') : '—'],
+    ['Vale-transporte', d.usaVT ? `${numRef(d.diasVT)} dias · ida ${brl(d.valorIda)} · volta ${brl(d.valorVolta)}` : 'Não usa'],
+    ['Dependentes para IR', String(d.dependentes)], ['Pensão alimentícia', d.pensao ? brl(d.pensao) : '—']
+  ];
+  return L;
+}
+const BASES_LEGAIS = [
+  'Horas extras: CLT, art. 59, § 1º (adicional mínimo de 50%); CF, art. 7º, XVI.',
+  'Adicional noturno: CLT, art. 73 (20% e hora noturna de 52min30s, das 22h às 5h).',
+  'DSR sobre horas extras e adicionais: Lei 605/1949 e Súmula 172 do TST.',
+  'Domingo/feriado trabalhado sem folga: pagamento em dobro — Súmula 146 do TST.',
+  'Vale-transporte: Lei 7.418/1985 (desconto de até 6% do salário-base).',
+  'INSS 2026: Portaria Interministerial MPS/MF nº 13/2026.',
+  'IRRF 2026: Lei 15.191/2025 (tabela) e Lei 15.270/2025 (redução até R$ 7.350).',
+  'FGTS: Lei 8.036/1990, art. 15 (8% da remuneração).'
+];
+
 /* ===== render ===== */
 function render() {
   let erro = false;
@@ -471,31 +557,25 @@ function render() {
   $('bIr').textContent = fmt(c.ir.base); $('bFaixa').textContent = c.ir.aliq ? pct(c.ir.aliq) : 'Isento';
   $('btnPdf').disabled = false;
 
-  const ir = c.ir;
-  $('memoBody').innerHTML = `
-    <h3>Valores de referência</h3>
-    <p>Hora normal: ${brl(d.salario)} ÷ ${d.divisor} = <span class="num">${brl(r2(c.vh))}</span> · Dia: ${brl(d.salario)} ÷ 30 = <span class="num">${brl(r2(c.vd))}</span></p>
-    ${[['Horas extras 50%', d.horas50], ['Horas extras 100%', d.horas100], ['Horas noturnas', d.horasNoturnas]].filter(x => x[1]).map(x => `<p>${x[0]}: ${fmtHM(x[1])} = <span class="num">${x[1].toLocaleString('pt-BR', { maximumFractionDigits: 4 })} h</span></p>`).join('')}
-    ${c.hNot && d.horaReduzida ? `<p>Hora noturna reduzida: ${fmtHM(d.horasNoturnas)} × 8/7 = <span class="num">${fmtHM(c.hNot)}</span></p>` : ''}
-    ${d.domingos ? `<p>Domingo/feriado: <span class="num">${brl(r2(c.valDia))}</span> por dia ${d.valorDomingo > 0 ? '(valor fixo informado)' : '(jornada × hora × 2)'}</p>` : ''}
-    ${c.dsr ? `<p>DSR: ${brl(r2(c.variaveis))} ÷ ${numRef(d.diasUteis)} dias úteis × ${numRef(d.dsrDias)} = <span class="num">${brl(c.dsr)}</span></p>` : (c.variaveis && !d.diasUteis ? '<p>DSR não calculado: informe os dias úteis do mês.</p>' : '')}
-    <h3>INSS (progressivo${c.inss.teto ? ', limitado ao teto de ' + brl(8475.55) : ''})</h3>
-    ${c.inss.faixas.map(f => `<p>${brl(f.de)} a ${brl(f.ate)} × ${pct(f.aliq)} = <span class="num">${brl(r2(f.valor))}</span></p>`).join('')}
-    <p>Total: <span class="num">${brl(c.inss.valor)}</span> (alíquota efetiva ${pct(r2((c.rendTrib ? c.inss.valor / c.rendTrib : 0) * 10000) / 10000)})</p>
-    <h3>IRRF</h3>
-    <p>Rendimentos tributáveis: <span class="num">${brl(c.rendTrib)}</span></p>
-    <p>Dedução ${ir.usaSimpl ? 'simplificada' : 'legal (INSS' + (d.dependentes ? ' + ' + d.dependentes + ' dependente(s)' : '') + (d.pensao ? ' + pensão' : '') + ')'}: <span class="num">${brl(ir.deducao)}</span>${ir.usaSimpl ? ' — mais vantajosa que a legal (' + brl(ir.legal) + ')' : ''}</p>
-    <p>Base: <span class="num">${brl(ir.base)}</span> × ${pct(ir.aliq)} − ${brl(ir.ded)} = <span class="num">${brl(ir.bruto)}</span></p>
-    <p>Redução Lei 15.270/2025: <span class="num">− ${brl(ir.reducao)}</span>${c.rendTrib <= 5000 ? ' (isento até R$ 5.000)' : c.rendTrib <= 7350 ? ' (redução parcial até R$ 7.350)' : ' (sem redução acima de R$ 7.350)'}</p>
-    <p>IRRF a reter: <span class="num">${brl(ir.valor)}</span></p>
-    ${d.usaVT ? `<h3>Vale-transporte</h3><p>Custo: ${numRef(d.diasVT)} dias × ${brl(r2(d.valorIda + d.valorVolta))} = <span class="num">${brl(c.vtCusto)}</span> · Desconto: menor entre 6% do salário-base (${brl(r2(c.salBase * 0.06))}) e o custo = <span class="num">${brl(c.vtDesc)}</span></p>` : ''}
-    <h3>FGTS</h3><p>${brl(c.rendTrib)} × 8% = <span class="num">${brl(c.fgts)}</span> (depositado pela empresa, não sai do salário)</p>`;
+  // comparação com o pago
+  const cmp = comparar(c);
+  $('comparacao').hidden = !cmp;
+  if (cmp) {
+    $('cPago').textContent = brl(cmp.pago);
+    $('cDif').textContent = brl(Math.abs(cmp.dif));
+    $('cDifLabel').textContent = cmp.dif > 0 ? 'Diferença a receber' : cmp.dif < 0 ? 'Pago acima do calculado' : 'Sem diferença';
+    $('cDifBox').className = 'dif ' + (cmp.dif > 0 ? 'falta' : 'ok');
+  }
+  const vtAviso = cmp && d.usaVT && d.vtNoHolerite && c.vtCusto;
+  $('cVtAviso').hidden = !vtAviso;
+  if (vtAviso) $('cVtAviso').textContent = `O líquido inclui ${brl(c.vtCusto)} de vale-transporte. Se a empresa dá o VT em cartão, desmarque "Mostrar o valor do vale como provento".`;
+  $('memoBody').innerHTML = memoria(c).map(sec => `<h3>${esc(sec.t)}</h3>` + sec.l.map(x => `<p>${esc(x)}</p>`).join('')).join('');
 }
 
 /* ===== estado / eventos ===== */
 let vtAtivo = false;
 const KEY = 'holerite:v2';
-const CAMPOS = ['empresa','funcionario','cargo','competencia','salario','divisor','horasDia','diasPagos','diasUteis','dsrDias','horas50','horas100','horasNoturnas','horaReduzida','domingos','valorDomingo','diasVT','valorIda','valorVolta','vtNoHolerite','dependentes','pensao'];
+const CAMPOS = ['empresa','funcionario','cargo','competencia','salario','divisor','horasDia','diasPagos','diasUteis','dsrDias','horas50','horas100','horasNoturnas','horaReduzida','domingos','valorDomingo','diasVT','valorIda','valorVolta','vtNoHolerite','dependentes','pensao','valorPago','obs'];
 function setVT(on) {
   vtAtivo = on;
   document.querySelectorAll('[data-vt]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vt === 's') === on)));
@@ -576,27 +656,137 @@ function confirmLimpar() {
   return false;
 }
 
-/* PDF (biblioteca carregada só quando precisa) */
-function loadHtml2pdf() {
-  if (window.html2pdf) return Promise.resolve();
-  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+/* PDF: montado em texto com jsPDF (não depende de "fotografar" a tela) */
+function loadScript(src) {
+  return new Promise((res, rej) => { const el = document.createElement('script'); el.src = src; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+}
+async function loadPdfLibs() {
+  if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+  if (!window.jspdf.jsPDF.API.autoTable) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
+}
+function gerarPDF() {
+  const d = ler(), c = calcular(d), cmp = comparar(c);
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, M = 14, CW = W - 2 * M;
+  const VERDE = [14, 107, 80], TINTA = [27, 36, 48], CINZA = [94, 104, 117], VERM = [180, 55, 43], LINHA = [227, 223, 213];
+  let y = 16;
+  const espaco = h => { if (y + h > 282) { doc.addPage(); y = 16; } };
+  const titulo = t => { espaco(14); y += 4; doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.setTextColor(...TINTA); doc.text(t, M, y); y += 2; doc.setDrawColor(...LINHA); doc.line(M, y, W - M, y); y += 5; };
+  const texto = (t, opt = {}) => {
+    doc.setFont('helvetica', opt.bold ? 'bold' : 'normal'); doc.setFontSize(opt.size || 9.5); doc.setTextColor(...(opt.cor || TINTA));
+    t = String(t).replace(/\u2212/g, '-'); // fonte padrão do PDF não tem o sinal de menos tipográfico
+    const linhas = doc.splitTextToSize(t, CW - (opt.indent || 0));
+    linhas.forEach(l => { espaco(5); doc.text(l, M + (opt.indent || 0), y); y += (opt.lh || 4.6); });
+  };
+  const competencia = d && $('competencia').value ? new Date($('competencia').value + '-02').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : '—';
+
+  // cabeçalho
+  doc.setFillColor(...VERDE); doc.rect(0, 0, W, 4, 'F');
+  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...TINTA);
+  doc.text('Demonstrativo de cálculo salarial', M, y); y += 6;
+  doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...CINZA);
+  doc.text('Conferência do pagamento com base na legislação vigente em 2026', M, y); y += 8;
+  doc.autoTable({
+    startY: y, margin: { left: M, right: M }, theme: 'plain', styles: { fontSize: 9.5, cellPadding: 1.2, textColor: TINTA },
+    columnStyles: { 0: { textColor: CINZA, cellWidth: 30 }, 2: { textColor: CINZA, cellWidth: 26 } },
+    body: [
+      ['Empresa', $('empresa').value.trim() || '—', 'Competência', competencia],
+      ['Funcionário', $('funcionario').value.trim() || '—', 'Emitido em', new Date().toLocaleDateString('pt-BR')],
+      ['Cargo', $('cargo').value.trim() || '—', '', '']
+    ]
+  });
+  y = doc.lastAutoTable.finalY + 6;
+
+  // resumo / diferença
+  const caixas = cmp
+    ? [['Líquido calculado', brl(c.liquido), TINTA], ['Pago pela empresa', brl(cmp.pago), TINTA], [cmp.dif > 0 ? 'Diferença a receber' : cmp.dif < 0 ? 'Pago acima do calculado' : 'Sem diferença', brl(Math.abs(cmp.dif)), cmp.dif > 0 ? VERM : VERDE]]
+    : [['Líquido calculado', brl(c.liquido), VERDE], ['Total de proventos', brl(c.totProv), TINTA], ['Total de descontos', brl(c.totDesc), TINTA]];
+  const bw = (CW - 8) / 3;
+  caixas.forEach((b, i) => {
+    const x = M + i * (bw + 4);
+    const destaque = i === 2 && cmp && cmp.dif > 0;
+    doc.setFillColor(...(destaque ? [251, 234, 231] : [244, 242, 236])); doc.roundedRect(x, y, bw, 18, 2, 2, 'F');
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(...CINZA); doc.text(b[0], x + 4, y + 6);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(13); doc.setTextColor(...b[2]); doc.text(b[1], x + 4, y + 13.5);
+  });
+  y += 24;
+  if (cmp && cmp.dif > 0) {
+    texto(`Pelo cálculo abaixo, o valor líquido devido na competência é ${brl(c.liquido)}. A empresa pagou ${brl(cmp.pago)}, uma diferença de ${brl(cmp.dif)} a favor do funcionário.`, { lh: 4.8 });
+    y += 2;
+  }
+  if (d.usaVT && d.vtNoHolerite && c.vtCusto) { texto(`O líquido calculado inclui ${brl(c.vtCusto)} de vale-transporte pago junto com o salário.`, { size: 8.5, cor: CINZA }); y += 2; }
+
+  // holerite calculado
+  titulo('1. Holerite calculado');
+  doc.autoTable({
+    startY: y, margin: { left: M, right: M }, theme: 'grid',
+    styles: { fontSize: 9, cellPadding: 2, lineColor: LINHA, lineWidth: 0.2, textColor: TINTA },
+    headStyles: { fillColor: [244, 242, 236], textColor: CINZA, fontStyle: 'normal' },
+    columnStyles: { 0: { cellWidth: 14 }, 2: { halign: 'right', cellWidth: 22 }, 3: { halign: 'right', cellWidth: 28 }, 4: { halign: 'right', cellWidth: 28, textColor: VERM } },
+    head: [['Cód.', 'Descrição', 'Ref.', 'Proventos', 'Descontos']],
+    didParseCell: h => { if (h.section === 'head' && h.column.index >= 2) h.cell.styles.halign = 'right'; },
+    body: c.L.map(l => [l.cod, l.desc, l.ref, l.prov ? fmt(l.prov) : '', l.dsc ? fmt(l.dsc) : '']),
+    foot: [['', 'Totais', '', fmt(c.totProv), fmt(c.totDesc)], ['', 'Líquido a receber', '', { content: brl(c.liquido), colSpan: 2, styles: { halign: 'right', textColor: VERDE } }]],
+    footStyles: { fillColor: [255, 255, 255], textColor: TINTA, fontStyle: 'bold' }
+  });
+  y = doc.lastAutoTable.finalY + 4;
+  doc.autoTable({
+    startY: y, margin: { left: M, right: M }, theme: 'plain', styles: { fontSize: 8.5, cellPadding: 1, textColor: TINTA },
+    columnStyles: { 0: { textColor: CINZA }, 2: { textColor: CINZA }, 4: { textColor: CINZA } },
+    body: [
+      ['Salário-base', fmt(d.salario), 'Sal. contrib. INSS', fmt(c.inss.salContrib), 'Base FGTS', fmt(c.rendTrib)],
+      ['FGTS do mês (8%)', fmt(c.fgts), 'Base cálc. IRRF', fmt(c.ir.base), 'Faixa IRRF', c.ir.aliq ? pct(c.ir.aliq) : 'Isento']
+    ]
+  });
+  y = doc.lastAutoTable.finalY + 4;
+
+  // dados informados
+  titulo('2. Dados usados no cálculo');
+  const di = dadosInformados(d), meio = Math.ceil(di.length / 2), linhasDI = [];
+  for (let i = 0; i < meio; i++) linhasDI.push([...di[i], ...(di[i + meio] || ['', ''])]);
+  doc.autoTable({
+    startY: y, margin: { left: M, right: M }, theme: 'plain', styles: { fontSize: 9, cellPadding: 1.2, textColor: TINTA },
+    columnStyles: { 0: { textColor: CINZA, cellWidth: 48 }, 2: { textColor: CINZA, cellWidth: 50 } }, body: linhasDI
+  });
+  y = doc.lastAutoTable.finalY + 2;
+
+  // memória
+  titulo('3. Memória de cálculo');
+  memoria(c).forEach(sec => { espaco(10); texto(sec.t, { bold: true, size: 9.5 }); sec.l.forEach(l => texto('• ' + l, { indent: 2, size: 9, cor: [60, 68, 80] })); y += 1.5; });
+
+  // bases legais
+  titulo('4. Bases legais');
+  BASES_LEGAIS.forEach(b => texto('• ' + b, { size: 9, cor: [60, 68, 80] }));
+
+  const obs = $('obs').value.trim();
+  if (obs) { titulo('5. Observações'); texto(obs, { size: 9.5 }); }
+
+  y += 4;
+  texto('Este demonstrativo é uma simulação feita com as tabelas oficiais de 2026 e os dados informados acima. Convenção ou acordo coletivo da categoria pode prever percentuais maiores. Para contestar, apresente este documento ao RH da empresa junto com o holerite recebido e o cartão de ponto; se não houver acordo, procure o sindicato da categoria ou a Justiça do Trabalho.', { size: 8.5, cor: CINZA, lh: 4.2 });
+
+  // rodapé em todas as páginas
+  const n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) {
+    doc.setPage(i); doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.setTextColor(...CINZA);
+    doc.text(`Holerite ${APP_VERSION} · by: efcsys · www.efcsys.com`, M, 290);
+    doc.text(`Página ${i} de ${n}`, W - M, 290, { align: 'right' });
+  }
+  const comp = $('competencia').value || 'competencia';
+  const nome = ($('funcionario').value.trim() || 'funcionario').normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase();
+  doc.save(`demonstrativo-${nome}-${comp}.pdf`);
 }
 $('btnPdf').addEventListener('click', async () => {
   const btn = $('btnPdf'), txt = btn.innerHTML; btn.disabled = true; btn.textContent = 'Gerando PDF…';
-  const el = $('holerite'), memo = $('memo'), wasOpen = memo.open;
-  try {
-    await loadHtml2pdf();
-    memo.open = true; el.classList.add('pdf-mode'); el.querySelector('.actions').style.display = 'none';
-    const comp = $('competencia').value || 'holerite';
-    const nome = ($('funcionario').value.trim() || 'holerite').normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase();
-    await html2pdf().set({ margin: 10, filename: `holerite-${nome}-${comp}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(el).save();
-  } catch (e) {
-    window.print(); // sem internet para a biblioteca: usa "Salvar como PDF" do navegador
-  } finally {
-    el.classList.remove('pdf-mode'); el.querySelector('.actions').style.display = ''; memo.open = wasOpen;
-    btn.innerHTML = txt; btn.disabled = false;
-  }
+  try { await loadPdfLibs(); gerarPDF(); }
+  catch (e) { console.error(e); alertaPdf(); }
+  finally { btn.innerHTML = txt; btn.disabled = false; }
 });
+function alertaPdf() {
+  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
+  d.textContent = 'Não foi possível gerar o PDF. Verifique a internet e tente de novo.';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 4000);
+}
 
 /* tema */
 (function () {
