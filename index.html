@@ -154,7 +154,7 @@ details.memo[open] summary::after{content:"−"}
   <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0E6B50"/><rect x="19" y="14" width="26" height="36" rx="3" fill="#fff"/><rect x="24" y="21" width="16" height="3" rx="1.5" fill="#0E6B50"/><rect x="24" y="28" width="12" height="2.4" rx="1.2" fill="#9BC9B8"/><rect x="24" y="33" width="14" height="2.4" rx="1.2" fill="#9BC9B8"/><rect x="24" y="41" width="16" height="3" rx="1.5" fill="#0E6B50"/></svg>
   <div>
     <h1>Holerite</h1>
-    <p>Simulador de contracheque · tabelas de 2026</p>
+    <p>Simulador de contracheque · tabelas 2025 e 2026</p>
   </div>
   <div class="spacer"></div>
   <button class="icon-btn" id="themeBtn" type="button" aria-label="Alternar tema claro/escuro" title="Tema">
@@ -191,8 +191,8 @@ details.memo[open] summary::after{content:"−"}
         </div>
         <div class="field"><label for="horasDia">Jornada diária (h)</label><input type="text" class="num" id="horasDia" data-hora inputmode="numeric" placeholder="00h:00m"><small>Usada no domingo/feriado trabalhado.</small></div>
         <div class="field"><label for="diasPagos"><span class="code">011</span> Dias pagos</label><input type="text" inputmode="numeric" class="num" id="diasPagos" placeholder="30"><small>30 para o mês cheio.</small></div>
-        <div class="field"><label for="diasUteis">Dias úteis do mês</label><input type="text" inputmode="numeric" class="num" id="diasUteis" placeholder="Ex.: 25"><small>Segunda a sábado, sem feriados.</small></div>
-        <div class="field full"><label for="dsrDias"><span class="code">049</span> Domingos e feriados do mês (DSR)</label><input type="text" inputmode="numeric" class="num" id="dsrDias" placeholder="Ex.: 5"><small>Usado para o DSR sobre horas extras e adicionais.</small></div>
+        <div class="field"><label for="diasUteis">Dias úteis do mês</label><input type="text" inputmode="numeric" class="num" id="diasUteis" placeholder="automático"><small id="diasUteisHint">Em branco: dias do mês − domingos e feriados.</small></div>
+        <div class="field full"><label for="dsrDias"><span class="code">049</span> Domingos e feriados do mês (DSR)</label><input type="text" inputmode="numeric" class="num" id="dsrDias" placeholder="0"><small id="dsrHint">Domingos + feriados do mês.</small></div>
       </div>
     </section>
 
@@ -203,7 +203,7 @@ details.memo[open] summary::after{content:"−"}
         <div class="field"><label for="horas50"><span class="code">060</span> Horas extras 50%</label><input type="text" class="num" id="horas50" data-hora inputmode="numeric" placeholder="00h:00m"></div>
         <div class="field"><label for="horas100"><span class="code">061</span> Horas extras 100%</label><input type="text" class="num" id="horas100" data-hora inputmode="numeric" placeholder="00h:00m"></div>
         <div class="field full"><label for="horasNoturnas"><span class="code">050</span> Horas noturnas (22h–5h)</label><input type="text" class="num" id="horasNoturnas" data-hora inputmode="numeric" placeholder="00h:00m"></div>
-        <label class="check full"><input type="checkbox" id="horaReduzida"><span>As horas foram contadas no relógio — converter para hora noturna reduzida (52min30s, ×8/7)</span></label>
+        <div class="field full"><label for="horasReduz"><span class="code">053</span> Adic. not. hrs. reduzidas</label><input type="text" inputmode="decimal" class="num" id="horasReduz" placeholder="0,00"><small>Copie a referência do holerite (ex.: 3,05).</small></div>
         <div class="field"><label for="domingos"><span class="code">062</span> Domingos/feriados trabalhados</label><input type="text" inputmode="numeric" class="num" id="domingos" placeholder="0"><small>Sem folga compensatória: pago em dobro (100%).</small></div>
         <div class="field"><label for="valorDomingo">Valor fixo por dia (opcional)</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="valorDomingo" placeholder="automático"></div><small>Se a empresa paga valor fixo, informe aqui.</small></div>
       </div>
@@ -269,7 +269,7 @@ details.memo[open] summary::after{content:"−"}
         <button class="btn" type="button" id="btnLimpar">Limpar campos</button>
       </div>
     </div>
-    <p class="note">Simulação com as tabelas oficiais vigentes em 2026 (INSS: Portaria Interministerial MPS/MF nº 13/2026 · IRRF: Lei 15.270/2025). Não substitui o cálculo da folha da empresa nem convenções coletivas da categoria.</p>
+    <p class="note">Simulação com as tabelas oficiais de INSS e IRRF da competência escolhida (2025 ou 2026). Não substitui convenções coletivas da categoria.</p>
   </aside>
 </main>
 
@@ -285,35 +285,35 @@ details.memo[open] summary::after{content:"−"}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.4.0';
+const APP_VERSION = 'v2.5.0';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
-/* ===== Tabelas 2026 ===== */
-const TAB = {
-  // INSS empregado/doméstico/avulso — vigente desde 01/2026 (Portaria Interministerial MPS/MF nº 13/2026)
-  inss: [
-    { ate: 1621.00, aliq: 0.075 },
-    { ate: 2902.84, aliq: 0.09 },
-    { ate: 4354.27, aliq: 0.12 },
-    { ate: 8475.55, aliq: 0.14 } // teto
-  ],
-  // IRRF — tabela progressiva mensal (Lei 15.191/2025) + redução mensal da Lei 15.270/2025
-  irrf: [
-    { ate: 2428.80, aliq: 0,     ded: 0 },
-    { ate: 2826.65, aliq: 0.075, ded: 182.16 },
-    { ate: 3751.05, aliq: 0.15,  ded: 394.16 },
-    { ate: 4664.68, aliq: 0.225, ded: 675.49 },
-    { ate: Infinity, aliq: 0.275, ded: 908.73 }
-  ],
-  irDependente: 189.59,
-  irSimplificado: 607.20,
-  irReducaoTotalAte: 5000.00,  // até aqui: redução de até R$ 312,89 (zera o imposto)
-  irReducaoMax: 312.89,
-  irReducaoParcialAte: 7350.00, // de 5.000,01 a 7.350: 978,62 − 0,133145 × rendimentos
-  irReducaoA: 978.62, irReducaoB: 0.133145,
-  fgts: 0.08,
-  vtMax: 0.06
+/* ===== Tabelas oficiais por competência ===== */
+const INSS_2025 = [ { ate: 1518.00, aliq: 0.075 }, { ate: 2793.88, aliq: 0.09 }, { ate: 4190.83, aliq: 0.12 }, { ate: 8157.41, aliq: 0.14 } ];
+const INSS_2026 = [ { ate: 1621.00, aliq: 0.075 }, { ate: 2902.84, aliq: 0.09 }, { ate: 4354.27, aliq: 0.12 }, { ate: 8475.55, aliq: 0.14 } ];
+const IRRF_MAI2025 = [ // Lei 15.191/2025 — vale de maio/2025 em diante
+  { ate: 2428.80, aliq: 0, ded: 0 }, { ate: 2826.65, aliq: 0.075, ded: 182.16 }, { ate: 3751.05, aliq: 0.15, ded: 394.16 },
+  { ate: 4664.68, aliq: 0.225, ded: 675.49 }, { ate: Infinity, aliq: 0.275, ded: 908.73 } ];
+const IRRF_2024 = [ // Lei 14.848/2024 — até abril/2025
+  { ate: 2259.20, aliq: 0, ded: 0 }, { ate: 2826.65, aliq: 0.075, ded: 169.44 }, { ate: 3751.05, aliq: 0.15, ded: 381.44 },
+  { ate: 4664.68, aliq: 0.225, ded: 662.77 }, { ate: Infinity, aliq: 0.275, ded: 896.00 } ];
+const BASE_TAB = { irDependente: 189.59, fgts: 0.08, vtMax: 0.06, reducao: null };
+const TABELAS = {
+  '2026': { ...BASE_TAB, ano: '2026', inss: INSS_2026, irrf: IRRF_MAI2025, irSimplificado: 607.20,
+    reducao: { totalAte: 5000.00, max: 312.89, parcialAte: 7350.00, a: 978.62, b: 0.133145 },
+    fonteInss: 'INSS 2026: Portaria Interministerial MPS/MF nº 13/2026.',
+    fonteIr: 'IRRF 2026: Lei 15.191/2025 (tabela) e Lei 15.270/2025 (redução até R$ 7.350).' },
+  '2025b': { ...BASE_TAB, ano: '2025', inss: INSS_2025, irrf: IRRF_MAI2025, irSimplificado: 607.20,
+    fonteInss: 'INSS 2025: Portaria Interministerial MPS/MF nº 6/2025.',
+    fonteIr: 'IRRF a partir de maio/2025: Lei 15.191/2025.' },
+  '2025a': { ...BASE_TAB, ano: '2025', inss: INSS_2025, irrf: IRRF_2024, irSimplificado: 564.80,
+    fonteInss: 'INSS 2025: Portaria Interministerial MPS/MF nº 6/2025.',
+    fonteIr: 'IRRF até abril/2025: Lei 14.848/2024.' }
 };
+const tabelaDe = comp => !comp || comp >= '2026-01' ? TABELAS['2026'] : comp >= '2025-05' ? TABELAS['2025b'] : TABELAS['2025a'];
+let TAB = TABELAS['2026'];
+const diasDoMes = comp => { if (!comp) return 30; const [a, m] = comp.split('-').map(Number); return new Date(a, m, 0).getDate(); };
+const domingosDoMes = comp => { if (!comp) return 0; const [a, m] = comp.split('-').map(Number); let n = 0; for (let dd = 1; dd <= new Date(a, m, 0).getDate(); dd++) if (new Date(a, m - 1, dd).getDay() === 0) n++; return n; };
 
 /* ===== utilidades ===== */
 const $ = id => document.getElementById(id);
@@ -340,6 +340,8 @@ function parseHoras(s) {
   return parseBR(s);
 }
 const fmtHM = h => { const t = Math.round(h * 60); return String(Math.floor(t / 60)).padStart(2, '0') + 'h:' + String(t % 60).padStart(2, '0') + 'm'; };
+const refH = h => { const t = Math.round(h * 60), H = Math.floor(t / 60), M = t % 60; return M ? `${H}h${String(M).padStart(2, '0')}min` : `${H}h`; };
+const refD = n => numRef(n) + ' dia(s)';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ===== cálculos ===== */
@@ -353,14 +355,14 @@ function calcINSS(base) {
     faixas.push({ de: ant, ate: Math.min(sc, f.ate), aliq: f.aliq, valor: v });
     total += v; ant = f.ate;
   }
-  // Valor final pelo método "alíquota da faixa − parcela a deduzir" (parcela arredondada em centavos),
-  // que reproduz os valores oficiais: mínimo R$ 121,57 · R$ 3.000 → 248,60 · R$ 5.000 → 501,51 · teto R$ 988,09
+  // Valor final: base × alíquota da faixa − parcela a deduzir (arredondada), com centavos truncados.
+  // É o método da folha da empresa (confere nos holerites de nov/25, jan/26, abr/26 e jun/26).
   const idx = TAB.inss.findIndex(f => sc <= f.ate);
   const fx = TAB.inss[idx];
   let ded = 0, prev = 0;
   for (let i = 0; i < idx; i++) { ded += (fx.aliq - TAB.inss[i].aliq) * (TAB.inss[i].ate - prev); prev = TAB.inss[i].ate; }
   ded = r2(ded);
-  const valor = sc > 0 ? Math.round((sc * fx.aliq - ded) * 100) / 100 : 0;
+  const valor = sc > 0 ? Math.floor((sc * fx.aliq - ded) * 100 + 1e-6) / 100 : 0;
   return { valor, salContrib: sc, faixas, teto: base > sc, aliqFaixa: fx.aliq, parcela: ded };
 }
 
@@ -373,8 +375,9 @@ function calcIRRF(rendTrib, inss, dependentes, pensao) {
   const f = TAB.irrf[faixa];
   const bruto = Math.max(0, r2(base * f.aliq - f.ded));
   let reducao = 0;
-  if (rendTrib <= TAB.irReducaoTotalAte) reducao = Math.min(bruto, TAB.irReducaoMax);
-  else if (rendTrib <= TAB.irReducaoParcialAte) reducao = Math.min(bruto, Math.max(0, r2(TAB.irReducaoA - TAB.irReducaoB * rendTrib)));
+  const R = TAB.reducao;
+  if (R && rendTrib <= R.totalAte) reducao = Math.min(bruto, R.max);
+  else if (R && rendTrib <= R.parcialAte) reducao = Math.min(bruto, Math.max(0, r2(R.a - R.b * rendTrib)));
   return { valor: r2(bruto - reducao), base, faixa, aliq: f.aliq, ded: f.ded, bruto, reducao: r2(reducao), deducao: r2(deducao), usaSimpl, legal: r2(legal) };
 }
 
@@ -384,8 +387,8 @@ function ler() {
   return {
     salario: g('salario'), divisor: Number($('divisor').value), horasDia: gh('horasDia'),
     diasPagos: $('diasPagos').value.trim() === '' ? 30 : g('diasPagos'),
-    diasUteis: g('diasUteis'), dsrDias: g('dsrDias'),
-    horas50: gh('horas50'), horas100: gh('horas100'), horasNoturnas: gh('horasNoturnas'), horaReduzida: $('horaReduzida').checked,
+    competencia: $('competencia').value, diasUteisInf: g('diasUteis'), dsrDias: g('dsrDias'),
+    horas50: gh('horas50'), horas100: gh('horas100'), horasNoturnas: gh('horasNoturnas'), horasReduz: g('horasReduz'),
     domingos: g('domingos'), valorDomingo: g('valorDomingo'),
     usaVT: vtAtivo, diasVT: g('diasVT'), valorIda: g('valorIda'), valorVolta: g('valorVolta'), vtNoHolerite: $('vtNoHolerite').checked,
     dependentes: Math.floor(g('dependentes') || 0), pensao: g('pensao')
@@ -393,53 +396,56 @@ function ler() {
 }
 
 function calcular(d) {
+  TAB = tabelaDe(d.competencia);
+  d.diasMes = diasDoMes(d.competencia);
+  d.diasUteis = d.diasUteisInf > 0 ? d.diasUteisInf : Math.max(0, d.diasMes - d.dsrDias); // como a empresa: dias do mês − DSR
   const vh = d.divisor ? d.salario / d.divisor : 0;        // valor da hora normal
+  const vh220 = d.salario / 220;                            // usado pela empresa no código 053
   const vd = d.salario / 30;                                // valor do dia (mês comercial)
   const L = [];
   const add = (cod, desc, ref, prov, desc_) => L.push({ cod, desc, ref, prov: r2(prov || 0), dsc: r2(desc_ || 0) });
 
   const dias = Math.min(d.diasPagos, 30);
   const salBase = r2(dias >= 30 ? d.salario : vd * dias);
-  add('011', 'Salário-base', numRef(dias) + 'd', salBase);
-
-  const hNot = d.horaReduzida ? d.horasNoturnas * 60 / 52.5 : d.horasNoturnas;
-  const adNot = r2(hNot * vh * 0.20);
+  const adNot = r2(d.horasNoturnas * vh * 0.20);
+  d.horasReduz = d.horasReduz || 0;
+  const adRed = r2(d.horasReduz * vh220 * 1.8);
   const he50 = r2(d.horas50 * vh * 1.5);
   const he100 = r2(d.horas100 * vh * 2);
   const valDia = d.valorDomingo > 0 ? d.valorDomingo : (d.horasDia > 0 ? vh * d.horasDia * 2 : vd * 2);
   const dom = r2(d.domingos * valDia);
-
-  if (adNot) add('050', 'Adicional noturno 20%', fmtHM(hNot), adNot);
-  if (he50) add('060', 'Horas extras 50%', fmtHM(d.horas50), he50);
-  if (he100) add('061', 'Horas extras 100%', fmtHM(d.horas100), he100);
-  if (dom) add('062', 'Domingos/feriados trabalhados', numRef(d.domingos) + 'd', dom);
-
-  const variaveis = adNot + he50 + he100 + dom;
+  const variaveis = r2(adNot + adRed + he50 + he100 + dom);
   const dsr = d.diasUteis > 0 ? r2(variaveis / d.diasUteis * d.dsrDias) : 0;
-  if (dsr) add('049', 'DSR sobre variáveis', numRef(d.dsrDias) + 'd', dsr);
 
-  // vale-transporte
+  // mesma ordem do recibo da empresa
+  add('011', 'Salário-Base', refD(dias), salBase);
+  if (dsr) add('049', 'Descanso Semanal Remunerado', refD(d.dsrDias), dsr);
+  if (adNot) add('050', 'Adicional Noturno 20%', refH(d.horasNoturnas), adNot);
+  if (adRed) add('053', 'Adic. Not. Hrs. Reduz.', numRef(d.horasReduz), adRed);
+  if (he50) add('060', 'Hora Extra 50%', refH(d.horas50), he50);
+  if (he100) add('061', 'Hora Extra 100%', refH(d.horas100), he100);
+  if (dom) add('062', 'Domingos/Feriados Trabalhados', refD(d.domingos), dom);
+
   let vtCusto = 0, vtDesc = 0;
   if (d.usaVT) {
     vtCusto = r2(d.diasVT * (d.valorIda + d.valorVolta));
     vtDesc = r2(Math.min(salBase * TAB.vtMax, vtCusto));
-    if (d.vtNoHolerite && vtCusto) add('100', 'Vale-transporte', numRef(d.diasVT) + 'd', vtCusto);
+    if (d.vtNoHolerite && vtCusto) add('100', 'Indenização - Vale Transporte', refD(d.diasVT), vtCusto);
   }
 
   const rendTrib = r2(salBase + variaveis + dsr);   // VT é indenizatório: fora de INSS, IRRF e FGTS
   const inss = calcINSS(rendTrib);
   const ir = calcIRRF(rendTrib, inss.valor, d.dependentes, d.pensao);
-  const aliqEf = rendTrib ? inss.valor / rendTrib : 0;
 
-  add('310', 'INSS', pct(r2(aliqEf * 10000) / 10000), 0, inss.valor);
+  add('310', 'INSS', pct(inss.aliqFaixa), 0, inss.valor);
   if (ir.valor > 0) add('330', 'IRRF', pct(ir.aliq), 0, ir.valor);
-  if (d.pensao > 0) add('340', 'Pensão alimentícia', '', 0, d.pensao);
-  if (vtDesc) add('320', 'Desconto vale-transporte', pct(vtDesc === r2(salBase * TAB.vtMax) ? 0.06 : (salBase ? vtDesc / salBase : 0)), 0, vtDesc);
+  if (d.pensao > 0) add('340', 'Pensão Alimentícia', '', 0, d.pensao);
+  if (vtDesc) add('320', 'Vale-Transporte', pct(vtDesc === r2(salBase * TAB.vtMax) ? 0.06 : (salBase ? vtDesc / salBase : 0)), 0, vtDesc);
 
   const totProv = r2(L.reduce((a, l) => a + l.prov, 0));
   const totDesc = r2(L.reduce((a, l) => a + l.dsc, 0));
   const fgts = r2(rendTrib * TAB.fgts);
-  return { L, totProv, totDesc, liquido: r2(totProv - totDesc), vh, vd, hNot, valDia, variaveis, dsr, salBase, rendTrib, inss, ir, fgts, vtCusto, vtDesc, d };
+  return { L, totProv, totDesc, liquido: r2(totProv - totDesc), vh, vh220, vd, adRed, valDia, variaveis, dsr, salBase, rendTrib, inss, ir, fgts, vtCusto, vtDesc, d, tab: TAB };
 }
 
 /* ===== memória de cálculo (texto puro: tela + PDF) ===== */
@@ -451,24 +457,26 @@ function memoria(c) {
   [['Horas extras 50%', d.horas50, 1.5], ['Horas extras 100%', d.horas100, 2]].forEach(([n, h, f]) => {
     if (h) ref.push(`${n}: ${fmtHM(h)} (${h.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} h) × ${vh4} × ${numRef(f)} = ${brl(r2(h * c.vh * f))}`);
   });
-  if (d.horasNoturnas) {
-    if (d.horaReduzida) ref.push(`Hora noturna reduzida: ${fmtHM(d.horasNoturnas)} × 8/7 = ${fmtHM(c.hNot)}`);
-    ref.push(`Adicional noturno: ${fmtHM(c.hNot)} × ${vh4} × 20% = ${brl(r2(c.hNot * c.vh * 0.2))}`);
-  }
+  if (d.horasNoturnas) ref.push(`Adicional noturno: ${fmtHM(d.horasNoturnas)} × ${vh4} × 20% = ${brl(r2(d.horasNoturnas * c.vh * 0.2))}`);
+  if (d.horasReduz) ref.push(`Adic. not. hrs. reduzidas: ${numRef(d.horasReduz)} × (${brl(d.salario)} ÷ 220 = R$ ${c.vh220.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}) × 1,8 = ${brl(c.adRed)} (fórmula da folha da empresa)`);
   if (d.domingos) ref.push(`Domingos/feriados: ${numRef(d.domingos)} × ${brl(r2(c.valDia))} ${d.valorDomingo > 0 ? '(valor fixo informado)' : '(jornada × hora × 2)'} = ${brl(r2(d.domingos * c.valDia))}`);
-  if (c.dsr) ref.push(`DSR: ${brl(r2(c.variaveis))} ÷ ${numRef(d.diasUteis)} dias úteis × ${numRef(d.dsrDias)} domingos/feriados = ${brl(c.dsr)}`);
+  if (c.dsr) ref.push(`DSR: ${brl(r2(c.variaveis))} ÷ ${numRef(d.diasUteis)} dias úteis${d.diasUteisInf > 0 ? '' : ' (' + d.diasMes + ' dias do mês − ' + numRef(d.dsrDias) + ')'} × ${numRef(d.dsrDias)} domingos/feriados = ${brl(c.dsr)}`);
   else if (c.variaveis && !d.diasUteis) ref.push('DSR não calculado: dias úteis do mês não informados.');
   S.push({ t: 'Valores de referência e proventos', l: ref });
 
-  const inss = c.inss.faixas.map(f => `${brl(f.de)} a ${brl(f.ate)} × ${pct(f.aliq)} = ${brl(r2(f.valor))}`);
-  inss.push(`Total: ${brl(c.inss.valor)} sobre ${brl(c.inss.salContrib)} (alíquota efetiva ${pct(r2((c.rendTrib ? c.inss.valor / c.rendTrib : 0) * 10000) / 10000)})`);
-  S.push({ t: 'INSS (tabela progressiva' + (c.inss.teto ? ', limitado ao teto de ' + brl(8475.55) : '') + ')', l: inss });
+  const tetoInss = c.tab.inss[c.tab.inss.length - 1].ate;
+  const inss = [
+    `Base: ${brl(c.inss.salContrib)} — faixa de ${pct(c.inss.aliqFaixa)}`,
+    `${brl(c.inss.salContrib)} × ${pct(c.inss.aliqFaixa)} − ${brl(c.inss.parcela)} (parcela a deduzir) = ${brl(c.inss.valor)} (centavos truncados)`,
+    `Alíquota efetiva: ${pct(r2((c.rendTrib ? c.inss.valor / c.rendTrib : 0) * 10000) / 10000)}`
+  ];
+  S.push({ t: `INSS (tabela ${c.tab.ano}${c.inss.teto ? ', limitado ao teto de ' + brl(tetoInss) : ''})`, l: inss });
 
   S.push({ t: 'IRRF', l: [
     `Rendimentos tributáveis: ${brl(c.rendTrib)}`,
     `Dedução ${ir.usaSimpl ? 'simplificada' : 'legal (INSS' + (d.dependentes ? ' + ' + d.dependentes + ' dependente(s)' : '') + (d.pensao ? ' + pensão' : '') + ')'}: ${brl(ir.deducao)}${ir.usaSimpl ? ' (mais vantajosa que a legal, ' + brl(ir.legal) + ')' : ''}`,
     `Base: ${brl(ir.base)} × ${pct(ir.aliq)} − ${brl(ir.ded)} = ${brl(ir.bruto)}`,
-    `Redução da Lei 15.270/2025: − ${brl(ir.reducao)}${c.rendTrib <= 5000 ? ' (isento até R$ 5.000)' : c.rendTrib <= 7350 ? ' (redução parcial até R$ 7.350)' : ' (sem redução acima de R$ 7.350)'}`,
+    ...(c.tab.reducao ? [`Redução da Lei 15.270/2025: − ${brl(ir.reducao)}${c.rendTrib <= 5000 ? ' (isento até R$ 5.000)' : c.rendTrib <= 7350 ? ' (redução parcial até R$ 7.350)' : ' (sem redução acima de R$ 7.350)'}`] : []),
     `IRRF a reter: ${brl(ir.valor)}`
   ] });
   if (d.usaVT) S.push({ t: 'Vale-transporte', l: [
@@ -482,9 +490,9 @@ function dadosInformados(d) {
   const L = [
     ['Salário mensal', brl(d.salario)], ['Divisor de horas', d.divisor + ' h'],
     ['Jornada diária', d.horasDia ? fmtHM(d.horasDia) : '—'], ['Dias pagos', numRef(d.diasPagos)],
-    ['Dias úteis do mês', d.diasUteis ? numRef(d.diasUteis) : '—'], ['Domingos e feriados do mês', d.dsrDias ? numRef(d.dsrDias) : '—'],
+    ['Dias úteis do mês', d.diasUteis ? numRef(d.diasUteis) + (d.diasUteisInf > 0 ? '' : ' (automático)') : '—'], ['Domingos e feriados do mês', d.dsrDias ? numRef(d.dsrDias) : '—'],
     ['Horas extras 50%', d.horas50 ? fmtHM(d.horas50) : '—'], ['Horas extras 100%', d.horas100 ? fmtHM(d.horas100) : '—'],
-    ['Horas noturnas', d.horasNoturnas ? fmtHM(d.horasNoturnas) + (d.horaReduzida ? ' (relógio, convertidas)' : '') : '—'],
+    ['Horas noturnas', d.horasNoturnas ? fmtHM(d.horasNoturnas) : '—'], ['Adic. not. hrs. reduzidas', d.horasReduz ? numRef(d.horasReduz) : '—'],
     ['Domingos/feriados trabalhados', d.domingos ? numRef(d.domingos) + (d.valorDomingo > 0 ? ' × ' + brl(d.valorDomingo) : '') : '—'],
     ['Vale-transporte', d.usaVT ? `${numRef(d.diasVT)} dias · ida ${brl(d.valorIda)} · volta ${brl(d.valorVolta)}` : 'Não usa'],
     ['Dependentes para IR', String(d.dependentes)], ['Pensão alimentícia', d.pensao ? brl(d.pensao) : '—']
@@ -497,8 +505,6 @@ const BASES_LEGAIS = [
   'DSR sobre horas extras e adicionais: Lei 605/1949 e Súmula 172 do TST.',
   'Domingo/feriado trabalhado sem folga: pagamento em dobro — Súmula 146 do TST.',
   'Vale-transporte: Lei 7.418/1985 (desconto de até 6% do salário-base).',
-  'INSS 2026: Portaria Interministerial MPS/MF nº 13/2026.',
-  'IRRF 2026: Lei 15.191/2025 (tabela) e Lei 15.270/2025 (redução até R$ 7.350).',
   'FGTS: Lei 8.036/1990, art. 15 (8% da remuneração).'
 ];
 
@@ -510,6 +516,10 @@ function render() {
     el.setAttribute('aria-invalid', bad ? 'true' : 'false'); if (bad) erro = true;
   });
   const d = ler();
+  const dm = diasDoMes(d.competencia), dom = domingosDoMes(d.competencia);
+  $('dsrHint').textContent = d.competencia ? `Este mês tem ${dom} domingos — some os feriados.` : 'Domingos + feriados do mês.';
+  $('diasUteis').placeholder = d.dsrDias ? 'auto: ' + Math.max(0, dm - d.dsrDias) : 'automático';
+  $('diasUteisHint').textContent = d.dsrDias ? `Em branco: ${dm} − ${numRef(d.dsrDias)} = ${Math.max(0, dm - d.dsrDias)} (como na folha da empresa).` : 'Em branco: dias do mês − domingos e feriados.';
   // cabeçalho
   $('hEmpresa').textContent = $('empresa').value.trim() || 'Recibo de pagamento';
   const func = $('funcionario').value.trim(), cargo = $('cargo').value.trim();
@@ -539,7 +549,7 @@ function render() {
 /* ===== estado / eventos ===== */
 let vtAtivo = false;
 const KEY = 'holerite:v2';
-const CAMPOS = ['empresa','funcionario','cargo','competencia','salario','divisor','horasDia','diasPagos','diasUteis','dsrDias','horas50','horas100','horasNoturnas','horaReduzida','domingos','valorDomingo','diasVT','valorIda','valorVolta','vtNoHolerite','dependentes','pensao'];
+const CAMPOS = ['empresa','funcionario','cargo','competencia','salario','divisor','horasDia','diasPagos','diasUteis','dsrDias','horas50','horas100','horasNoturnas','horasReduz','domingos','valorDomingo','diasVT','valorIda','valorVolta','vtNoHolerite','dependentes','pensao'];
 function setVT(on) {
   vtAtivo = on;
   document.querySelectorAll('[data-vt]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vt === 's') === on)));
@@ -650,7 +660,7 @@ function gerarPDF() {
   doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.setTextColor(...TINTA);
   doc.text('Demonstrativo de cálculo salarial', M, y); y += 6;
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...CINZA);
-  doc.text('Cálculo com base na legislação vigente em 2026', M, y); y += 8;
+  doc.text('Cálculo com base na legislação vigente na competência', M, y); y += 8;
   doc.autoTable({
     startY: y, margin: { left: M, right: M }, theme: 'plain', styles: { fontSize: 9.5, cellPadding: 1.2, textColor: TINTA },
     columnStyles: { 0: { textColor: CINZA, cellWidth: 30 }, 2: { textColor: CINZA, cellWidth: 26 } },
@@ -714,11 +724,11 @@ function gerarPDF() {
 
   // bases legais
   titulo('4. Bases legais');
-  BASES_LEGAIS.forEach(b => texto('• ' + b, { size: 9, cor: [60, 68, 80] }));
+  [...BASES_LEGAIS, c.tab.fonteInss, c.tab.fonteIr].forEach(b => texto('• ' + b, { size: 9, cor: [60, 68, 80] }));
 
 
   y += 4;
-  texto('Este demonstrativo é uma simulação feita com as tabelas oficiais de 2026 e os dados informados acima. Convenção ou acordo coletivo da categoria pode prever percentuais maiores. Para conferir um pagamento, compare com o holerite recebido e o cartão de ponto.', { size: 8.5, cor: CINZA, lh: 4.2 });
+  texto('Este demonstrativo é uma simulação feita com as tabelas oficiais da competência e os dados informados acima. Convenção ou acordo coletivo da categoria pode prever percentuais maiores. Para conferir um pagamento, compare com o holerite recebido e o cartão de ponto.', { size: 8.5, cor: CINZA, lh: 4.2 });
 
   // rodapé em todas as páginas
   const n = doc.getNumberOfPages();
