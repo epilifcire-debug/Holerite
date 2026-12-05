@@ -188,7 +188,7 @@ details.memo[open] summary::after{content:"−"}
           </select>
           <small>Valor da hora = salário ÷ divisor.</small>
         </div>
-        <div class="field"><label for="horasDia">Jornada diária (h)</label><input type="text" inputmode="decimal" class="num" id="horasDia" placeholder="7,33"><small>Usada no domingo/feriado trabalhado.</small></div>
+        <div class="field"><label for="horasDia">Jornada diária (h)</label><input type="text" class="num" id="horasDia" data-hora inputmode="numeric" placeholder="00h:00m"><small>Usada no domingo/feriado trabalhado.</small></div>
         <div class="field"><label for="diasPagos"><span class="code">011</span> Dias pagos</label><input type="text" inputmode="numeric" class="num" id="diasPagos" placeholder="30"><small>30 para o mês cheio.</small></div>
         <div class="field"><label for="diasUteis">Dias úteis do mês</label><input type="text" inputmode="numeric" class="num" id="diasUteis" placeholder="Ex.: 25"><small>Segunda a sábado, sem feriados.</small></div>
         <div class="field full"><label for="dsrDias"><span class="code">049</span> Domingos e feriados do mês (DSR)</label><input type="text" inputmode="numeric" class="num" id="dsrDias" placeholder="Ex.: 5"><small>Usado para o DSR sobre horas extras e adicionais.</small></div>
@@ -199,9 +199,9 @@ details.memo[open] summary::after{content:"−"}
       <h2>Horas extras e adicionais</h2>
       <p class="hint">Deixe em branco o que não houver no mês.</p>
       <div class="grid">
-        <div class="field"><label for="horas50"><span class="code">060</span> Horas extras 50%</label><input type="text" inputmode="decimal" class="num" id="horas50" placeholder="0"></div>
-        <div class="field"><label for="horas100"><span class="code">061</span> Horas extras 100%</label><input type="text" inputmode="decimal" class="num" id="horas100" placeholder="0"></div>
-        <div class="field full"><label for="horasNoturnas"><span class="code">050</span> Horas noturnas (22h–5h)</label><input type="text" inputmode="decimal" class="num" id="horasNoturnas" placeholder="0"></div>
+        <div class="field"><label for="horas50"><span class="code">060</span> Horas extras 50%</label><input type="text" class="num" id="horas50" data-hora inputmode="numeric" placeholder="00h:00m"></div>
+        <div class="field"><label for="horas100"><span class="code">061</span> Horas extras 100%</label><input type="text" class="num" id="horas100" data-hora inputmode="numeric" placeholder="00h:00m"></div>
+        <div class="field full"><label for="horasNoturnas"><span class="code">050</span> Horas noturnas (22h–5h)</label><input type="text" class="num" id="horasNoturnas" data-hora inputmode="numeric" placeholder="00h:00m"></div>
         <label class="check full"><input type="checkbox" id="horaReduzida"><span>As horas foram contadas no relógio — converter para hora noturna reduzida (52min30s, ×8/7)</span></label>
         <div class="field"><label for="domingos"><span class="code">062</span> Domingos/feriados trabalhados</label><input type="text" inputmode="numeric" class="num" id="domingos" placeholder="0"><small>Sem folga compensatória: pago em dobro (100%).</small></div>
         <div class="field"><label for="valorDomingo">Valor fixo por dia (opcional)</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="valorDomingo" placeholder="automático"></div><small>Se a empresa paga valor fixo, informe aqui.</small></div>
@@ -283,7 +283,7 @@ details.memo[open] summary::after{content:"−"}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.0.0';
+const APP_VERSION = 'v2.1.0';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas 2026 ===== */
@@ -327,6 +327,17 @@ function parseBR(s) {
   const n = Number(s);
   return Number.isFinite(n) && n >= 0 ? n : NaN;
 }
+// Horas no formato 00h:00m (também lê 35:37 e decimal, de dados salvos antes)
+function parseHoras(s) {
+  s = String(s || '').trim().toLowerCase().replace(/\s+/g, '');
+  if (!s) return 0;
+  let m = s.match(/^(\d+)(?:h:?|:)(\d{1,2})?(?:m|min)?$/);
+  if (m) { const min = m[2] ? Number(m[2]) : 0; return min < 60 ? Number(m[1]) + min / 60 : NaN; }
+  m = s.match(/^(\d+)(?:m|min)$/);
+  if (m) return Number(m[1]) / 60;
+  return parseBR(s);
+}
+const fmtHM = h => { const t = Math.round(h * 60); return String(Math.floor(t / 60)).padStart(2, '0') + 'h:' + String(t % 60).padStart(2, '0') + 'm'; };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 /* ===== cálculos ===== */
@@ -367,11 +378,12 @@ function calcIRRF(rendTrib, inss, dependentes, pensao) {
 
 function ler() {
   const g = id => parseBR($(id).value);
+  const gh = id => parseHoras($(id).value);
   return {
-    salario: g('salario'), divisor: Number($('divisor').value), horasDia: g('horasDia'),
+    salario: g('salario'), divisor: Number($('divisor').value), horasDia: gh('horasDia'),
     diasPagos: $('diasPagos').value.trim() === '' ? 30 : g('diasPagos'),
     diasUteis: g('diasUteis'), dsrDias: g('dsrDias'),
-    horas50: g('horas50'), horas100: g('horas100'), horasNoturnas: g('horasNoturnas'), horaReduzida: $('horaReduzida').checked,
+    horas50: gh('horas50'), horas100: gh('horas100'), horasNoturnas: gh('horasNoturnas'), horaReduzida: $('horaReduzida').checked,
     domingos: g('domingos'), valorDomingo: g('valorDomingo'),
     usaVT: vtAtivo, diasVT: g('diasVT'), valorIda: g('valorIda'), valorVolta: g('valorVolta'), vtNoHolerite: $('vtNoHolerite').checked,
     dependentes: Math.floor(g('dependentes') || 0), pensao: g('pensao')
@@ -395,9 +407,9 @@ function calcular(d) {
   const valDia = d.valorDomingo > 0 ? d.valorDomingo : (d.horasDia > 0 ? vh * d.horasDia * 2 : vd * 2);
   const dom = r2(d.domingos * valDia);
 
-  if (adNot) add('050', 'Adicional noturno 20%', numRef(r2(hNot)) + 'h', adNot);
-  if (he50) add('060', 'Horas extras 50%', numRef(d.horas50) + 'h', he50);
-  if (he100) add('061', 'Horas extras 100%', numRef(d.horas100) + 'h', he100);
+  if (adNot) add('050', 'Adicional noturno 20%', fmtHM(hNot), adNot);
+  if (he50) add('060', 'Horas extras 50%', fmtHM(d.horas50), he50);
+  if (he100) add('061', 'Horas extras 100%', fmtHM(d.horas100), he100);
   if (dom) add('062', 'Domingos/feriados trabalhados', numRef(d.domingos) + 'd', dom);
 
   const variaveis = adNot + he50 + he100 + dom;
@@ -431,8 +443,8 @@ function calcular(d) {
 /* ===== render ===== */
 function render() {
   let erro = false;
-  document.querySelectorAll('input[inputmode]').forEach(el => {
-    const bad = Number.isNaN(parseBR(el.value));
+  document.querySelectorAll('input[inputmode], input[data-hora]').forEach(el => {
+    const bad = Number.isNaN(el.hasAttribute('data-hora') ? parseHoras(el.value) : parseBR(el.value));
     el.setAttribute('aria-invalid', bad ? 'true' : 'false'); if (bad) erro = true;
   });
   const d = ler();
@@ -444,7 +456,7 @@ function render() {
   $('hComp').textContent = comp ? new Date(comp + '-02').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : '—';
 
   if (!(d.salario > 0) || erro) {
-    $('linhas').innerHTML = `<tr><td colspan="5" class="empty">${erro ? 'Confira os campos em vermelho — use apenas números.' : 'Informe o salário mensal para gerar o holerite.'}</td></tr>`;
+    $('linhas').innerHTML = `<tr><td colspan="5" class="empty">${erro ? 'Confira os campos em vermelho — use números (horas no formato 00h:00m).' : 'Informe o salário mensal para gerar o holerite.'}</td></tr>`;
     ['liquido','mLiquido'].forEach(id => $(id).textContent = 'R$ 0,00');
     ['bSal','bInss','bFgtsBase','bFgts','bIr'].forEach(id => $(id).textContent = '0,00');
     $('bFaixa').textContent = '—'; $('memoBody').innerHTML = ''; $('btnPdf').disabled = true;
@@ -463,7 +475,8 @@ function render() {
   $('memoBody').innerHTML = `
     <h3>Valores de referência</h3>
     <p>Hora normal: ${brl(d.salario)} ÷ ${d.divisor} = <span class="num">${brl(r2(c.vh))}</span> · Dia: ${brl(d.salario)} ÷ 30 = <span class="num">${brl(r2(c.vd))}</span></p>
-    ${c.hNot && d.horaReduzida ? `<p>Hora noturna reduzida: ${numRef(d.horasNoturnas)}h × 8/7 = <span class="num">${numRef(r2(c.hNot))}h</span></p>` : ''}
+    ${[['Horas extras 50%', d.horas50], ['Horas extras 100%', d.horas100], ['Horas noturnas', d.horasNoturnas]].filter(x => x[1]).map(x => `<p>${x[0]}: ${fmtHM(x[1])} = <span class="num">${x[1].toLocaleString('pt-BR', { maximumFractionDigits: 4 })} h</span></p>`).join('')}
+    ${c.hNot && d.horaReduzida ? `<p>Hora noturna reduzida: ${fmtHM(d.horasNoturnas)} × 8/7 = <span class="num">${fmtHM(c.hNot)}</span></p>` : ''}
     ${d.domingos ? `<p>Domingo/feriado: <span class="num">${brl(r2(c.valDia))}</span> por dia ${d.valorDomingo > 0 ? '(valor fixo informado)' : '(jornada × hora × 2)'}</p>` : ''}
     ${c.dsr ? `<p>DSR: ${brl(r2(c.variaveis))} ÷ ${numRef(d.diasUteis)} dias úteis × ${numRef(d.dsrDias)} = <span class="num">${brl(c.dsr)}</span></p>` : (c.variaveis && !d.diasUteis ? '<p>DSR não calculado: informe os dias úteis do mês.</p>' : '')}
     <h3>INSS (progressivo${c.inss.teto ? ', limitado ao teto de ' + brl(8475.55) : ''})</h3>
@@ -500,6 +513,29 @@ function carregar() {
     setVT(!!o.vt);
   }
   if (!$('competencia').value) { const n = new Date(); $('competencia').value = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'); }
+}
+// Máscara 00h:00m: digita só números, os dois últimos são os minutos (3537 → 35h:37m)
+function mascaraHora(dig) {
+  dig = dig.replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  if (!dig || /^0+$/.test(dig)) return '';
+  const p = dig.padStart(3, '0');
+  return p.slice(0, -2).padStart(2, '0') + 'h:' + p.slice(-2) + 'm';
+}
+document.querySelectorAll('input[data-hora]').forEach(el => {
+  el.addEventListener('beforeinput', e => {
+    if (e.inputType && e.inputType.startsWith('delete')) {
+      e.preventDefault();
+      el.value = mascaraHora(el.value.replace(/\D/g, '').slice(0, -1));
+      atualizar();
+    }
+  });
+  el.addEventListener('input', () => { el.value = mascaraHora(el.value); });
+});
+// dados salvos em outro formato (35:37 ou 35,5) viram 00h:00m
+function normalizarHoras() {
+  document.querySelectorAll('input[data-hora]').forEach(el => {
+    const v = parseHoras(el.value); if (el.value && Number.isFinite(v)) el.value = v ? fmtHM(v) : '';
+  });
 }
 let t; const atualizar = () => { render(); clearTimeout(t); t = setTimeout(salvar, 250); };
 $('form').addEventListener('input', atualizar);
@@ -553,7 +589,7 @@ $('btnPdf').addEventListener('click', async () => {
   });
 })();
 
-carregar(); render();
+carregar(); normalizarHoras(); render();
 
 /* PWA */
 if ('serviceWorker' in navigator) {
