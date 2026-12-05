@@ -2,248 +2,579 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<title>Holerite Automático</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Holerite · Simulador de contracheque 2026</title>
+<meta name="description" content="Simule seu contracheque com as tabelas de 2026: INSS progressivo com teto, IRRF com a isenção até R$ 5 mil, horas extras, adicional noturno, DSR e vale-transporte.">
+<meta name="theme-color" content="#F4F2EC" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14181F" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Holerite">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-body {
-  font-family: Arial, sans-serif;
-  margin: 20px;
-  background: #f9f9f9;
+:root{
+  --bg:#F4F2EC; --surface:#FFFFFF; --surface-2:#FAF9F5; --ink:#1B2430; --muted:#5E6875; --line:#E3DFD5; --line-strong:#CFC9BC;
+  --accent:#0E6B50; --accent-ink:#FFFFFF; --accent-soft:#E3F1EB; --neg:#B4372B; --neg-soft:#FBEAE7; --focus:#0E6B50;
+  --radius:14px; --radius-sm:10px; --shadow:0 1px 2px rgba(27,36,48,.06),0 6px 20px rgba(27,36,48,.05);
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:light;
 }
-h1 {
-  text-align: center;
+:root[data-theme="dark"]{
+  --bg:#14181F; --surface:#1B2029; --surface-2:#20262F; --ink:#E8EAED; --muted:#9AA3AF; --line:#2C333E; --line-strong:#3A4250;
+  --accent:#3FBF93; --accent-ink:#0B1A14; --accent-soft:#1B3A30; --neg:#F08A7E; --neg-soft:#3A2224; --focus:#3FBF93;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25); color-scheme:dark;
 }
-.container {
-  max-width: 800px;
-  margin: 0 auto;
-  background: #fff;
-  padding: 20px;
-  border-radius: 12px;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.num,.money{font-family:var(--mono);font-variant-numeric:tabular-nums}
+a{color:inherit}
+
+/* header */
+.top{max-width:1240px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 20px 6px;display:flex;align-items:center;gap:12px}
+.mark{width:36px;height:36px;border-radius:50%;flex:none}
+.top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
+.top p{margin:0;color:var(--muted);font-size:13px}
+.top .spacer{flex:1}
+.icon-btn{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:grid;place-items:center;cursor:pointer;transition:transform .15s ease,opacity .15s ease}
+.icon-btn:active{transform:scale(.96)}
+.icon-btn svg{width:18px;height:18px}
+
+/* layout */
+.wrap{max-width:1240px;margin:0 auto;padding:14px 20px 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:24px;align-items:start}
+@media (max-width:960px){.wrap{grid-template-columns:minmax(0,1fr);padding-bottom:110px}}
+
+/* form */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+form .card{padding:18px 18px 6px;margin-bottom:16px}
+.card h2{font-size:15px;margin:0 0 2px;font-weight:600}
+.card .hint{color:var(--muted);font-size:13px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 14px}
+.grid .full{grid-column:1/-1}
+@media (max-width:480px){.grid{grid-template-columns:minmax(0,1fr)}}
+.field{margin-bottom:14px}
+.field label{display:flex;gap:8px;align-items:baseline;font-size:13.5px;font-weight:500;margin-bottom:6px}
+.code{font-family:var(--mono);font-size:11.5px;color:var(--muted);background:var(--surface-2);border:1px solid var(--line);border-radius:6px;padding:0 6px;font-weight:500}
+.field small{display:block;color:var(--muted);font-size:12.5px;margin-top:5px;line-height:1.4}
+input[type=text],input[type=month],select{width:100%;height:44px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font:inherit;font-size:16px;transition:border-color .15s ease}
+input.num{font-family:var(--mono)}
+input:focus-visible,select:focus-visible,button:focus-visible,summary:focus-visible,a:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+input[aria-invalid=true]{border-color:var(--neg)}
+.prefix{position:relative}
+.prefix span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:14px;pointer-events:none}
+.prefix input{padding-left:38px}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;margin:-4px 0 14px;cursor:pointer}
+.check input{width:18px;height:18px;margin:2px 0 0;accent-color:var(--accent);flex:none}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:var(--radius-sm);overflow:hidden;margin-bottom:14px}
+.seg button{border:0;background:var(--surface);color:var(--ink);font:inherit;font-size:14px;padding:9px 18px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+[hidden]{display:none!important}
+
+/* payslip */
+.slip-col{position:sticky;top:16px}
+@media (max-width:960px){.slip-col{position:static}}
+.slip{padding:22px 22px 16px}
+.slip-head{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:6px}
+.slip-head .co{font-weight:700;font-size:16px}
+.slip-head .meta{color:var(--muted);font-size:13px}
+.slip-head .comp{text-align:right}
+.slip-head .comp b{display:block;font-size:15px}
+.tbl{overflow-x:auto;-webkit-overflow-scrolling:touch}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:10px 6px;border-bottom:1px solid var(--line)}
+td{padding:9px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th.r,td.r{text-align:right}
+td.cod{font-family:var(--mono);color:var(--muted);width:44px}
+td.ref{font-family:var(--mono);color:var(--muted);white-space:nowrap}
+td.neg{color:var(--neg)}
+tr.tot td{font-weight:600;border-bottom:0;padding-top:12px}
+.empty{color:var(--muted);text-align:center;padding:28px 8px}
+.liq{display:flex;justify-content:space-between;align-items:center;background:var(--accent-soft);border-radius:var(--radius-sm);padding:14px 16px;margin:8px 0 14px}
+.liq span{font-weight:600}
+.liq b{font-family:var(--mono);font-size:22px;font-weight:600;color:var(--accent)}
+.bases{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden;font-size:12px}
+.bases div{background:var(--surface-2);padding:9px 10px}
+.bases span{display:block;color:var(--muted)}
+.bases b{font-family:var(--mono);font-weight:500;font-size:13px}
+@media (max-width:480px){.bases{grid-template-columns:1fr 1fr} .slip{padding:16px 14px 12px} table{font-size:12.5px} td,th{padding-left:4px;padding-right:4px}}
+.actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{text-decoration:none;height:44px;padding:0 18px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font:inherit;font-size:14.5px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:8px;transition:transform .15s ease,opacity .15s ease}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.btn svg{width:16px;height:16px}
+
+details.memo{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+details.memo summary{cursor:pointer;font-weight:600;font-size:14px;list-style:none;display:flex;justify-content:space-between}
+details.memo summary::after{content:"+";color:var(--muted);font-family:var(--mono)}
+details.memo[open] summary::after{content:"−"}
+.memo-body{font-size:13px;color:var(--muted);margin-top:10px}
+.memo-body h3{font-size:12.5px;color:var(--ink);margin:14px 0 4px;font-weight:600}
+.memo-body p{margin:2px 0}
+.memo-body .num{color:var(--ink)}
+
+.note{font-size:12px;color:var(--muted);margin:14px 2px 0}
+
+/* mobile bar */
+.mbar{display:none}
+@media (max-width:960px){
+  .mbar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--surface);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -6px 20px rgba(0,0,0,.06)}
+  .mbar small{display:block;color:var(--muted);font-size:12px}
+  .mbar b{font-family:var(--mono);font-size:18px}
 }
-label { font-weight: bold; }
-input {
-  padding: 6px;
-  width: 100%;
-  margin: 4px 0 10px 0;
-  border-radius: 8px;
-  border: 1px solid #aaa;
+
+/* footer */
+.foot{max-width:1240px;margin:0 auto;padding:0 20px 28px;text-align:center;font-size:12.5px;color:var(--muted)}
+.foot a{text-decoration:none;font-weight:600;color:var(--ink)}
+.foot .ver{display:block;font-family:var(--mono);font-size:11px;margin-top:2px}
+@media (max-width:960px){.foot{padding-bottom:100px}}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;display:flex;gap:12px;align-items:center;z-index:10}
+.toast button{background:none;border:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+@media (max-width:960px){.toast{bottom:90px}}
+
+/* pdf/print: always light */
+.pdf-mode{--surface:#fff;--surface-2:#fafafa;--ink:#111;--muted:#555;--line:#ddd;--accent:#0E6B50;--accent-soft:#E3F1EB;--neg:#B4372B;box-shadow:none!important;border:0!important;color:#111;background:#fff}
+@media print{
+  body{background:#fff}
+  .top,form,.actions,.mbar,.foot,.note,details.memo:not([open]){display:none!important}
+  .wrap{display:block;padding:0}
+  .slip{border:0;box-shadow:none}
 }
-button {
-  background: #0066cc;
-  color: white;
-  border: none;
-  padding: 10px 18px;
-  border-radius: 8px;
-  cursor: pointer;
-  margin-top: 10px;
-}
-button:hover { background: #004999; }
-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 20px;
-}
-th, td {
-  border: 1px solid #000;
-  padding: 6px;
-  font-size: 14px;
-}
-th {
-  background: #f0f0f0;
-}
-.provento {
-  text-align: right;
-}
-.desconto {
-  text-align: right;
-  color: #b30000;
-  font-weight: bold;
-}
-.totais td {
-  font-weight: bold;
-}
-.linha-total-liquido td {
-  border-top: 2px solid #000;
-  font-size: 16px;
-}
-.rodape {
-  margin-top: 20px;
-  font-size: 12px;
-}
-#btnPdf {
-  display: none;
-  background: #28a745;
-}
-#btnPdf:hover {
-  background: #1c7a34;
-}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<div class="container">
-<h1>Holerite Automático</h1>
+<header class="top">
+  <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0E6B50"/><rect x="19" y="14" width="26" height="36" rx="3" fill="#fff"/><rect x="24" y="21" width="16" height="3" rx="1.5" fill="#0E6B50"/><rect x="24" y="28" width="12" height="2.4" rx="1.2" fill="#9BC9B8"/><rect x="24" y="33" width="14" height="2.4" rx="1.2" fill="#9BC9B8"/><rect x="24" y="41" width="16" height="3" rx="1.5" fill="#0E6B50"/></svg>
+  <div>
+    <h1>Holerite</h1>
+    <p>Simulador de contracheque · tabelas de 2026</p>
+  </div>
+  <div class="spacer"></div>
+  <button class="icon-btn" id="themeBtn" type="button" aria-label="Alternar tema claro/escuro" title="Tema">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+  </button>
+</header>
 
-<label>Salário mensal (R$):</label>
-<input id="salario" type="number" step="0.01">
+<main class="wrap">
+  <form id="form" novalidate autocomplete="off">
+    <section class="card">
+      <h2>Identificação</h2>
+      <p class="hint">Opcional — aparece no cabeçalho do holerite e no PDF.</p>
+      <div class="grid">
+        <div class="field"><label for="empresa">Empresa</label><input type="text" id="empresa" placeholder="Nome da empresa"></div>
+        <div class="field"><label for="funcionario">Funcionário</label><input type="text" id="funcionario" placeholder="Nome completo"></div>
+        <div class="field"><label for="cargo">Cargo</label><input type="text" id="cargo" placeholder="Ex.: Auxiliar"></div>
+        <div class="field"><label for="competencia">Competência</label><input type="month" id="competencia"></div>
+      </div>
+    </section>
 
-<label>Horas trabalhadas por dia:</label>
-<input id="horasDia" type="number" step="0.01">
+    <section class="card">
+      <h2>Salário e jornada</h2>
+      <p class="hint">Base de todos os cálculos de hora e dia.</p>
+      <div class="grid">
+        <div class="field full"><label for="salario">Salário mensal</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="salario" placeholder="0,00"></div></div>
+        <div class="field"><label for="divisor">Divisor de horas</label>
+          <select id="divisor">
+            <option value="220">220 h — 44 h/semana</option>
+            <option value="200">200 h — 40 h/semana</option>
+            <option value="180">180 h — 36 h/semana</option>
+            <option value="150">150 h — 30 h/semana</option>
+          </select>
+          <small>Valor da hora = salário ÷ divisor.</small>
+        </div>
+        <div class="field"><label for="horasDia">Jornada diária (h)</label><input type="text" inputmode="decimal" class="num" id="horasDia" placeholder="7,33"><small>Usada no domingo/feriado trabalhado.</small></div>
+        <div class="field"><label for="diasPagos"><span class="code">011</span> Dias pagos</label><input type="text" inputmode="numeric" class="num" id="diasPagos" placeholder="30"><small>30 para o mês cheio.</small></div>
+        <div class="field"><label for="diasUteis">Dias úteis do mês</label><input type="text" inputmode="numeric" class="num" id="diasUteis" placeholder="Ex.: 25"><small>Segunda a sábado, sem feriados.</small></div>
+        <div class="field full"><label for="dsrDias"><span class="code">049</span> Domingos e feriados do mês (DSR)</label><input type="text" inputmode="numeric" class="num" id="dsrDias" placeholder="Ex.: 5"><small>Usado para o DSR sobre horas extras e adicionais.</small></div>
+      </div>
+    </section>
 
-<label>Dias úteis do mês:</label>
-<input id="diasUteis" type="number">
+    <section class="card">
+      <h2>Horas extras e adicionais</h2>
+      <p class="hint">Deixe em branco o que não houver no mês.</p>
+      <div class="grid">
+        <div class="field"><label for="horas50"><span class="code">060</span> Horas extras 50%</label><input type="text" inputmode="decimal" class="num" id="horas50" placeholder="0"></div>
+        <div class="field"><label for="horas100"><span class="code">061</span> Horas extras 100%</label><input type="text" inputmode="decimal" class="num" id="horas100" placeholder="0"></div>
+        <div class="field full"><label for="horasNoturnas"><span class="code">050</span> Horas noturnas (22h–5h)</label><input type="text" inputmode="decimal" class="num" id="horasNoturnas" placeholder="0"></div>
+        <label class="check full"><input type="checkbox" id="horaReduzida"><span>As horas foram contadas no relógio — converter para hora noturna reduzida (52min30s, ×8/7)</span></label>
+        <div class="field"><label for="domingos"><span class="code">062</span> Domingos/feriados trabalhados</label><input type="text" inputmode="numeric" class="num" id="domingos" placeholder="0"><small>Sem folga compensatória: pago em dobro (100%).</small></div>
+        <div class="field"><label for="valorDomingo">Valor fixo por dia (opcional)</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="valorDomingo" placeholder="automático"></div><small>Se a empresa paga valor fixo, informe aqui.</small></div>
+      </div>
+    </section>
 
-<label>Código 011 - Dias trabalhados:</label>
-<input id="diasTrabalhados" type="number">
+    <section class="card">
+      <h2>Vale-transporte</h2>
+      <p class="hint">Desconto de até 6% do salário-base, nunca maior que o custo das passagens.</p>
+      <div class="seg" role="group" aria-label="Usa vale-transporte?">
+        <button type="button" data-vt="n" aria-pressed="true">Não usa</button>
+        <button type="button" data-vt="s" aria-pressed="false">Usa</button>
+      </div>
+      <div class="grid" id="vtCampos" hidden>
+        <div class="field full"><label for="diasVT"><span class="code">100</span> Dias com vale-transporte</label><input type="text" inputmode="numeric" class="num" id="diasVT" placeholder="Ex.: 22"></div>
+        <div class="field"><label for="valorIda">Passagem de ida</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="valorIda" placeholder="0,00"></div></div>
+        <div class="field"><label for="valorVolta">Passagem de volta</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="valorVolta" placeholder="0,00"></div></div>
+        <label class="check full"><input type="checkbox" id="vtNoHolerite" checked><span>Mostrar o valor do vale como provento no holerite (como era no app antigo)</span></label>
+      </div>
+    </section>
 
-<label>Código 049 - Dias de D.S.R:</label>
-<input id="dsrDias" type="number">
+    <section class="card">
+      <h2>Imposto de renda</h2>
+      <p class="hint">O app usa automaticamente a dedução mais vantajosa: legal ou simplificada.</p>
+      <div class="grid">
+        <div class="field"><label for="dependentes">Dependentes para IR</label><input type="text" inputmode="numeric" class="num" id="dependentes" placeholder="0"><small>R$ 189,59 por dependente.</small></div>
+        <div class="field"><label for="pensao">Pensão alimentícia judicial</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="pensao" placeholder="0,00"></div><small>Descontada e dedutível do IR.</small></div>
+      </div>
+    </section>
+  </form>
 
-<label>Código 050 - Horas Adicional Noturno 20%:</label>
-<input id="horasNoturnas" type="number">
+  <aside class="slip-col" id="holeriteCol">
+    <div class="card slip" id="holerite">
+      <div class="slip-head">
+        <div>
+          <div class="co" id="hEmpresa">Recibo de pagamento</div>
+          <div class="meta" id="hFunc">Funcionário não informado</div>
+        </div>
+        <div class="comp"><span class="meta">Competência</span><b id="hComp">—</b></div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Cód.</th><th>Descrição</th><th class="r">Ref.</th><th class="r">Proventos</th><th class="r">Descontos</th></tr></thead>
+        <tbody id="linhas"><tr><td colspan="5" class="empty">Informe o salário mensal para gerar o holerite.</td></tr></tbody>
+      </table></div>
+      <div class="liq"><span>Líquido a receber</span><b id="liquido">R$ 0,00</b></div>
+      <div class="bases">
+        <div><span>Salário-base</span><b id="bSal">0,00</b></div>
+        <div><span>Sal. contrib. INSS</span><b id="bInss">0,00</b></div>
+        <div><span>Base FGTS</span><b id="bFgtsBase">0,00</b></div>
+        <div><span>FGTS do mês (8%)</span><b id="bFgts">0,00</b></div>
+        <div><span>Base cálc. IRRF</span><b id="bIr">0,00</b></div>
+        <div><span>Faixa IRRF</span><b id="bFaixa">—</b></div>
+      </div>
+      <details class="memo" id="memo">
+        <summary>Como foi calculado</summary>
+        <div class="memo-body" id="memoBody"></div>
+      </details>
+      <div class="actions">
+        <button class="btn primary" type="button" id="btnPdf" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M5 21h14"/></svg>
+          Baixar PDF
+        </button>
+        <button class="btn" type="button" id="btnLimpar">Limpar campos</button>
+      </div>
+    </div>
+    <p class="note">Simulação com as tabelas oficiais vigentes em 2026 (INSS: Portaria Interministerial MPS/MF nº 13/2026 · IRRF: Lei 15.270/2025). Não substitui o cálculo da folha da empresa nem convenções coletivas da categoria.</p>
+  </aside>
+</main>
 
-<label>Código 060 - Horas Extras 50%:</label>
-<input id="horas50" type="number">
-
-<label>Código 061 - Horas Extras 100%:</label>
-<input id="horas100" type="number">
-
-<label>Código 062 - Domingos/Feriados trabalhados:</label>
-<input id="feriados" type="number">
-
-<label>Usa Vale-Transporte?</label>
-<select id="usaVT">
-  <option value="n">Não</option>
-  <option value="s">Sim</option>
-</select>
-
-<div id="vtCampos" style="display:none;">
-  <label>Código 100 - Dias com Vale-Transporte:</label>
-  <input id="diasVT" type="number">
-  <label>Valor passagem IDA (R$):</label>
-  <input id="valorIda" type="number" step="0.01">
-  <label>Valor passagem VOLTA (R$):</label>
-  <input id="valorVolta" type="number" step="0.01">
+<div class="mbar" aria-live="polite">
+  <div><small>Líquido a receber</small><b id="mLiquido">R$ 0,00</b></div>
+  <a class="btn primary" href="#holeriteCol">Ver holerite</a>
 </div>
 
-<button onclick="calcular()">Gerar Holerite</button>
-<button id="btnPdf" onclick="gerarPDF()">Baixar PDF</button>
-
-<div id="resultado"></div>
-</div>
-
-<!-- Biblioteca para gerar PDF -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<footer class="foot">
+  <a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a>
+  <span class="ver" id="appVersion"></span>
+</footer>
 
 <script>
-document.getElementById('usaVT').addEventListener('change', function(){
-  document.getElementById('vtCampos').style.display = this.value === 's' ? 'block' : 'none';
+'use strict';
+const APP_VERSION = 'v2.0.0';
+document.getElementById('appVersion').textContent = APP_VERSION;
+
+/* ===== Tabelas 2026 ===== */
+const TAB = {
+  // INSS empregado/doméstico/avulso — vigente desde 01/2026 (Portaria Interministerial MPS/MF nº 13/2026)
+  inss: [
+    { ate: 1621.00, aliq: 0.075 },
+    { ate: 2902.84, aliq: 0.09 },
+    { ate: 4354.27, aliq: 0.12 },
+    { ate: 8475.55, aliq: 0.14 } // teto
+  ],
+  // IRRF — tabela progressiva mensal (Lei 15.191/2025) + redução mensal da Lei 15.270/2025
+  irrf: [
+    { ate: 2428.80, aliq: 0,     ded: 0 },
+    { ate: 2826.65, aliq: 0.075, ded: 182.16 },
+    { ate: 3751.05, aliq: 0.15,  ded: 394.16 },
+    { ate: 4664.68, aliq: 0.225, ded: 675.49 },
+    { ate: Infinity, aliq: 0.275, ded: 908.73 }
+  ],
+  irDependente: 189.59,
+  irSimplificado: 607.20,
+  irReducaoTotalAte: 5000.00,  // até aqui: redução de até R$ 312,89 (zera o imposto)
+  irReducaoMax: 312.89,
+  irReducaoParcialAte: 7350.00, // de 5.000,01 a 7.350: 978,62 − 0,133145 × rendimentos
+  irReducaoA: 978.62, irReducaoB: 0.133145,
+  fgts: 0.08,
+  vtMax: 0.06
+};
+
+/* ===== utilidades ===== */
+const $ = id => document.getElementById(id);
+const r2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
+const fmt = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const brl = v => 'R$ ' + fmt(v);
+const pct = v => (v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
+const numRef = v => v.toLocaleString('pt-BR', { maximumFractionDigits: 2 });
+function parseBR(s) {
+  s = String(s || '').trim().replace(/\s|R\$/g, '');
+  if (!s) return 0;
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 ? n : NaN;
+}
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ===== cálculos ===== */
+function calcINSS(base) {
+  const sc = Math.min(base, TAB.inss[TAB.inss.length - 1].ate);
+  let ant = 0, total = 0; const faixas = [];
+  for (const f of TAB.inss) {
+    if (sc <= ant) break;
+    const parcela = Math.min(sc, f.ate) - ant;
+    const v = parcela * f.aliq;
+    faixas.push({ de: ant, ate: Math.min(sc, f.ate), aliq: f.aliq, valor: v });
+    total += v; ant = f.ate;
+  }
+  // Valor final pelo método "alíquota da faixa − parcela a deduzir" (parcela arredondada em centavos),
+  // que reproduz os valores oficiais: mínimo R$ 121,57 · R$ 3.000 → 248,60 · R$ 5.000 → 501,51 · teto R$ 988,09
+  const idx = TAB.inss.findIndex(f => sc <= f.ate);
+  const fx = TAB.inss[idx];
+  let ded = 0, prev = 0;
+  for (let i = 0; i < idx; i++) { ded += (fx.aliq - TAB.inss[i].aliq) * (TAB.inss[i].ate - prev); prev = TAB.inss[i].ate; }
+  ded = r2(ded);
+  const valor = sc > 0 ? Math.round((sc * fx.aliq - ded) * 100) / 100 : 0;
+  return { valor, salContrib: sc, faixas, teto: base > sc, aliqFaixa: fx.aliq, parcela: ded };
+}
+
+function calcIRRF(rendTrib, inss, dependentes, pensao) {
+  const legal = inss + dependentes * TAB.irDependente + pensao;
+  const usaSimpl = TAB.irSimplificado > legal;
+  const deducao = usaSimpl ? TAB.irSimplificado : legal;
+  const base = Math.max(0, r2(rendTrib - deducao));
+  const faixa = TAB.irrf.findIndex(f => base <= f.ate);
+  const f = TAB.irrf[faixa];
+  const bruto = Math.max(0, r2(base * f.aliq - f.ded));
+  let reducao = 0;
+  if (rendTrib <= TAB.irReducaoTotalAte) reducao = Math.min(bruto, TAB.irReducaoMax);
+  else if (rendTrib <= TAB.irReducaoParcialAte) reducao = Math.min(bruto, Math.max(0, r2(TAB.irReducaoA - TAB.irReducaoB * rendTrib)));
+  return { valor: r2(bruto - reducao), base, faixa, aliq: f.aliq, ded: f.ded, bruto, reducao: r2(reducao), deducao: r2(deducao), usaSimpl, legal: r2(legal) };
+}
+
+function ler() {
+  const g = id => parseBR($(id).value);
+  return {
+    salario: g('salario'), divisor: Number($('divisor').value), horasDia: g('horasDia'),
+    diasPagos: $('diasPagos').value.trim() === '' ? 30 : g('diasPagos'),
+    diasUteis: g('diasUteis'), dsrDias: g('dsrDias'),
+    horas50: g('horas50'), horas100: g('horas100'), horasNoturnas: g('horasNoturnas'), horaReduzida: $('horaReduzida').checked,
+    domingos: g('domingos'), valorDomingo: g('valorDomingo'),
+    usaVT: vtAtivo, diasVT: g('diasVT'), valorIda: g('valorIda'), valorVolta: g('valorVolta'), vtNoHolerite: $('vtNoHolerite').checked,
+    dependentes: Math.floor(g('dependentes') || 0), pensao: g('pensao')
+  };
+}
+
+function calcular(d) {
+  const vh = d.divisor ? d.salario / d.divisor : 0;        // valor da hora normal
+  const vd = d.salario / 30;                                // valor do dia (mês comercial)
+  const L = [];
+  const add = (cod, desc, ref, prov, desc_) => L.push({ cod, desc, ref, prov: r2(prov || 0), dsc: r2(desc_ || 0) });
+
+  const dias = Math.min(d.diasPagos, 30);
+  const salBase = r2(dias >= 30 ? d.salario : vd * dias);
+  add('011', 'Salário-base', numRef(dias) + 'd', salBase);
+
+  const hNot = d.horaReduzida ? d.horasNoturnas * 60 / 52.5 : d.horasNoturnas;
+  const adNot = r2(hNot * vh * 0.20);
+  const he50 = r2(d.horas50 * vh * 1.5);
+  const he100 = r2(d.horas100 * vh * 2);
+  const valDia = d.valorDomingo > 0 ? d.valorDomingo : (d.horasDia > 0 ? vh * d.horasDia * 2 : vd * 2);
+  const dom = r2(d.domingos * valDia);
+
+  if (adNot) add('050', 'Adicional noturno 20%', numRef(r2(hNot)) + 'h', adNot);
+  if (he50) add('060', 'Horas extras 50%', numRef(d.horas50) + 'h', he50);
+  if (he100) add('061', 'Horas extras 100%', numRef(d.horas100) + 'h', he100);
+  if (dom) add('062', 'Domingos/feriados trabalhados', numRef(d.domingos) + 'd', dom);
+
+  const variaveis = adNot + he50 + he100 + dom;
+  const dsr = d.diasUteis > 0 ? r2(variaveis / d.diasUteis * d.dsrDias) : 0;
+  if (dsr) add('049', 'DSR sobre variáveis', numRef(d.dsrDias) + 'd', dsr);
+
+  // vale-transporte
+  let vtCusto = 0, vtDesc = 0;
+  if (d.usaVT) {
+    vtCusto = r2(d.diasVT * (d.valorIda + d.valorVolta));
+    vtDesc = r2(Math.min(salBase * TAB.vtMax, vtCusto));
+    if (d.vtNoHolerite && vtCusto) add('100', 'Vale-transporte', numRef(d.diasVT) + 'd', vtCusto);
+  }
+
+  const rendTrib = r2(salBase + variaveis + dsr);   // VT é indenizatório: fora de INSS, IRRF e FGTS
+  const inss = calcINSS(rendTrib);
+  const ir = calcIRRF(rendTrib, inss.valor, d.dependentes, d.pensao);
+  const aliqEf = rendTrib ? inss.valor / rendTrib : 0;
+
+  add('310', 'INSS', pct(r2(aliqEf * 10000) / 10000), 0, inss.valor);
+  if (ir.valor > 0) add('330', 'IRRF', pct(ir.aliq), 0, ir.valor);
+  if (d.pensao > 0) add('340', 'Pensão alimentícia', '', 0, d.pensao);
+  if (vtDesc) add('320', 'Desconto vale-transporte', pct(vtDesc === r2(salBase * TAB.vtMax) ? 0.06 : (salBase ? vtDesc / salBase : 0)), 0, vtDesc);
+
+  const totProv = r2(L.reduce((a, l) => a + l.prov, 0));
+  const totDesc = r2(L.reduce((a, l) => a + l.dsc, 0));
+  const fgts = r2(rendTrib * TAB.fgts);
+  return { L, totProv, totDesc, liquido: r2(totProv - totDesc), vh, vd, hNot, valDia, variaveis, dsr, salBase, rendTrib, inss, ir, fgts, vtCusto, vtDesc, d };
+}
+
+/* ===== render ===== */
+function render() {
+  let erro = false;
+  document.querySelectorAll('input[inputmode]').forEach(el => {
+    const bad = Number.isNaN(parseBR(el.value));
+    el.setAttribute('aria-invalid', bad ? 'true' : 'false'); if (bad) erro = true;
+  });
+  const d = ler();
+  // cabeçalho
+  $('hEmpresa').textContent = $('empresa').value.trim() || 'Recibo de pagamento';
+  const func = $('funcionario').value.trim(), cargo = $('cargo').value.trim();
+  $('hFunc').textContent = func ? func + (cargo ? ' · ' + cargo : '') : (cargo || 'Funcionário não informado');
+  const comp = $('competencia').value;
+  $('hComp').textContent = comp ? new Date(comp + '-02').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : '—';
+
+  if (!(d.salario > 0) || erro) {
+    $('linhas').innerHTML = `<tr><td colspan="5" class="empty">${erro ? 'Confira os campos em vermelho — use apenas números.' : 'Informe o salário mensal para gerar o holerite.'}</td></tr>`;
+    ['liquido','mLiquido'].forEach(id => $(id).textContent = 'R$ 0,00');
+    ['bSal','bInss','bFgtsBase','bFgts','bIr'].forEach(id => $(id).textContent = '0,00');
+    $('bFaixa').textContent = '—'; $('memoBody').innerHTML = ''; $('btnPdf').disabled = true;
+    return;
+  }
+  const c = calcular(d);
+  $('linhas').innerHTML = c.L.map(l => `<tr><td class="cod">${l.cod}</td><td>${esc(l.desc)}</td><td class="r ref">${esc(l.ref)}</td><td class="r money">${l.prov ? fmt(l.prov) : ''}</td><td class="r money neg">${l.dsc ? fmt(l.dsc) : ''}</td></tr>`).join('')
+    + `<tr class="tot"><td></td><td colspan="2">Totais</td><td class="r money">${fmt(c.totProv)}</td><td class="r money neg">${fmt(c.totDesc)}</td></tr>`;
+  $('liquido').textContent = brl(c.liquido); $('mLiquido').textContent = brl(c.liquido);
+  $('bSal').textContent = fmt(d.salario); $('bInss').textContent = fmt(c.inss.salContrib);
+  $('bFgtsBase').textContent = fmt(c.rendTrib); $('bFgts').textContent = fmt(c.fgts);
+  $('bIr').textContent = fmt(c.ir.base); $('bFaixa').textContent = c.ir.aliq ? pct(c.ir.aliq) : 'Isento';
+  $('btnPdf').disabled = false;
+
+  const ir = c.ir;
+  $('memoBody').innerHTML = `
+    <h3>Valores de referência</h3>
+    <p>Hora normal: ${brl(d.salario)} ÷ ${d.divisor} = <span class="num">${brl(r2(c.vh))}</span> · Dia: ${brl(d.salario)} ÷ 30 = <span class="num">${brl(r2(c.vd))}</span></p>
+    ${c.hNot && d.horaReduzida ? `<p>Hora noturna reduzida: ${numRef(d.horasNoturnas)}h × 8/7 = <span class="num">${numRef(r2(c.hNot))}h</span></p>` : ''}
+    ${d.domingos ? `<p>Domingo/feriado: <span class="num">${brl(r2(c.valDia))}</span> por dia ${d.valorDomingo > 0 ? '(valor fixo informado)' : '(jornada × hora × 2)'}</p>` : ''}
+    ${c.dsr ? `<p>DSR: ${brl(r2(c.variaveis))} ÷ ${numRef(d.diasUteis)} dias úteis × ${numRef(d.dsrDias)} = <span class="num">${brl(c.dsr)}</span></p>` : (c.variaveis && !d.diasUteis ? '<p>DSR não calculado: informe os dias úteis do mês.</p>' : '')}
+    <h3>INSS (progressivo${c.inss.teto ? ', limitado ao teto de ' + brl(8475.55) : ''})</h3>
+    ${c.inss.faixas.map(f => `<p>${brl(f.de)} a ${brl(f.ate)} × ${pct(f.aliq)} = <span class="num">${brl(r2(f.valor))}</span></p>`).join('')}
+    <p>Total: <span class="num">${brl(c.inss.valor)}</span> (alíquota efetiva ${pct(r2((c.rendTrib ? c.inss.valor / c.rendTrib : 0) * 10000) / 10000)})</p>
+    <h3>IRRF</h3>
+    <p>Rendimentos tributáveis: <span class="num">${brl(c.rendTrib)}</span></p>
+    <p>Dedução ${ir.usaSimpl ? 'simplificada' : 'legal (INSS' + (d.dependentes ? ' + ' + d.dependentes + ' dependente(s)' : '') + (d.pensao ? ' + pensão' : '') + ')'}: <span class="num">${brl(ir.deducao)}</span>${ir.usaSimpl ? ' — mais vantajosa que a legal (' + brl(ir.legal) + ')' : ''}</p>
+    <p>Base: <span class="num">${brl(ir.base)}</span> × ${pct(ir.aliq)} − ${brl(ir.ded)} = <span class="num">${brl(ir.bruto)}</span></p>
+    <p>Redução Lei 15.270/2025: <span class="num">− ${brl(ir.reducao)}</span>${c.rendTrib <= 5000 ? ' (isento até R$ 5.000)' : c.rendTrib <= 7350 ? ' (redução parcial até R$ 7.350)' : ' (sem redução acima de R$ 7.350)'}</p>
+    <p>IRRF a reter: <span class="num">${brl(ir.valor)}</span></p>
+    ${d.usaVT ? `<h3>Vale-transporte</h3><p>Custo: ${numRef(d.diasVT)} dias × ${brl(r2(d.valorIda + d.valorVolta))} = <span class="num">${brl(c.vtCusto)}</span> · Desconto: menor entre 6% do salário-base (${brl(r2(c.salBase * 0.06))}) e o custo = <span class="num">${brl(c.vtDesc)}</span></p>` : ''}
+    <h3>FGTS</h3><p>${brl(c.rendTrib)} × 8% = <span class="num">${brl(c.fgts)}</span> (depositado pela empresa, não sai do salário)</p>`;
+}
+
+/* ===== estado / eventos ===== */
+let vtAtivo = false;
+const KEY = 'holerite:v2';
+const CAMPOS = ['empresa','funcionario','cargo','competencia','salario','divisor','horasDia','diasPagos','diasUteis','dsrDias','horas50','horas100','horasNoturnas','horaReduzida','domingos','valorDomingo','diasVT','valorIda','valorVolta','vtNoHolerite','dependentes','pensao'];
+function setVT(on) {
+  vtAtivo = on;
+  document.querySelectorAll('[data-vt]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vt === 's') === on)));
+  $('vtCampos').hidden = !on;
+}
+function salvar() {
+  const o = { vt: vtAtivo };
+  CAMPOS.forEach(id => { const el = $(id); o[id] = el.type === 'checkbox' ? el.checked : el.value; });
+  try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {}
+}
+function carregar() {
+  let o = null; try { o = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (o) {
+    CAMPOS.forEach(id => { if (o[id] === undefined) return; const el = $(id); if (el.type === 'checkbox') el.checked = !!o[id]; else el.value = o[id]; });
+    setVT(!!o.vt);
+  }
+  if (!$('competencia').value) { const n = new Date(); $('competencia').value = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'); }
+}
+let t; const atualizar = () => { render(); clearTimeout(t); t = setTimeout(salvar, 250); };
+$('form').addEventListener('input', atualizar);
+$('form').addEventListener('change', atualizar);
+document.querySelectorAll('[data-vt]').forEach(b => b.addEventListener('click', () => { setVT(b.dataset.vt === 's'); atualizar(); }));
+$('btnLimpar').addEventListener('click', () => {
+  if (!confirmLimpar()) return;
+  $('form').reset(); setVT(false);
+  try { localStorage.removeItem(KEY); } catch (e) {}
+  carregar(); render();
+});
+function confirmLimpar() {
+  const b = $('btnLimpar');
+  if (b.dataset.confirm) { delete b.dataset.confirm; b.textContent = 'Limpar campos'; return true; }
+  b.dataset.confirm = '1'; b.textContent = 'Toque de novo para limpar';
+  setTimeout(() => { if (b.dataset.confirm) { delete b.dataset.confirm; b.textContent = 'Limpar campos'; } }, 3000);
+  return false;
+}
+
+/* PDF (biblioteca carregada só quando precisa) */
+function loadHtml2pdf() {
+  if (window.html2pdf) return Promise.resolve();
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+}
+$('btnPdf').addEventListener('click', async () => {
+  const btn = $('btnPdf'), txt = btn.innerHTML; btn.disabled = true; btn.textContent = 'Gerando PDF…';
+  const el = $('holerite'), memo = $('memo'), wasOpen = memo.open;
+  try {
+    await loadHtml2pdf();
+    memo.open = true; el.classList.add('pdf-mode'); el.querySelector('.actions').style.display = 'none';
+    const comp = $('competencia').value || 'holerite';
+    const nome = ($('funcionario').value.trim() || 'holerite').normalize('NFD').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-').toLowerCase();
+    await html2pdf().set({ margin: 10, filename: `holerite-${nome}-${comp}.pdf`, image: { type: 'jpeg', quality: 0.98 }, html2canvas: { scale: 2, backgroundColor: '#ffffff' }, jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' } }).from(el).save();
+  } catch (e) {
+    window.print(); // sem internet para a biblioteca: usa "Salvar como PDF" do navegador
+  } finally {
+    el.classList.remove('pdf-mode'); el.querySelector('.actions').style.display = ''; memo.open = wasOpen;
+    btn.innerHTML = txt; btn.disabled = false;
+  }
 });
 
-function formatarValor(v){
-  return 'R$ ' + v.toFixed(2).replace('.', ',');
-}
-
-function calcular(){
-  const salario = parseFloat(document.getElementById('salario').value) || 0;
-  const horasDia = parseFloat(document.getElementById('horasDia').value) || 0;
-  const diasUteis = parseFloat(document.getElementById('diasUteis').value) || 0;
-  const diasTrabalhados = parseFloat(document.getElementById('diasTrabalhados').value) || 0;
-  const dsrDias = parseFloat(document.getElementById('dsrDias').value) || 0;
-  const horasNoturnas = parseFloat(document.getElementById('horasNoturnas').value) || 0;
-  const horas50 = parseFloat(document.getElementById('horas50').value) || 0;
-  const horas100 = parseFloat(document.getElementById('horas100').value) || 0;
-  const feriados = parseFloat(document.getElementById('feriados').value) || 0;
-  const usaVT = document.getElementById('usaVT').value === 's';
-  const diasVT = parseFloat(document.getElementById('diasVT').value) || 0;
-  const valorIda = parseFloat(document.getElementById('valorIda').value) || 0;
-  const valorVolta = parseFloat(document.getElementById('valorVolta').value) || 0;
-
-  const vdt = salario / 30;
-  const vhn = horasDia ? vdt / horasDia : 0;
-
-  const salarioBase = vdt * diasTrabalhados;
-  const adicionalNoturno = vhn * 0.20 * horasNoturnas;
-  const valorHE50 = vhn * 1.5 * horas50;
-  const valorHE100 = vhn * 2.0 * horas100;
-  const valorDomingo = 108.00 * feriados;
-
-  const baseDSR = adicionalNoturno + valorHE50 + valorHE100 + valorDomingo;
-  const dsrValor = diasUteis ? (baseDSR / diasUteis) * dsrDias : 0;
-
-  const vtIndenizacao = usaVT ? diasVT * (valorIda + valorVolta) : 0;
-
-  const baseINSS = salarioBase + adicionalNoturno + valorHE50 + valorHE100 + valorDomingo + dsrValor;
-
-  const faixa1 = 1621.00, faixa2 = 3242.00, faixa3 = 4890.00;
-  let descontoINSS = 0;
-  if (baseINSS <= faixa1) descontoINSS = baseINSS * 0.075;
-  else if (baseINSS <= faixa2) descontoINSS = (faixa1 * 0.075) + ((baseINSS - faixa1) * 0.09);
-  else if (baseINSS <= faixa3) descontoINSS = (faixa1 * 0.075) + ((faixa2 - faixa1) * 0.09) + ((baseINSS - faixa2) * 0.12);
-  else descontoINSS = (faixa1 * 0.075) + ((faixa2 - faixa1) * 0.09) + ((faixa3 - faixa2) * 0.12) + ((baseINSS - faixa3) * 0.14);
-  const aliqMedia = baseINSS ? (descontoINSS / baseINSS * 100) : 0;
-
-  const descontoVT = usaVT ? salario * 0.06 : 0;
-  const fgts = baseINSS * 0.08;
-
-  const lancamentos = [
-    {cod:"011", desc:"Salário Base", ref:diasTrabalhados+" dias", val:salarioBase},
-    {cod:"049", desc:"Descanso Semanal Remunerado", ref:dsrDias+" dias", val:dsrValor},
-    {cod:"050", desc:"Adicional Noturno 20%", ref:horasNoturnas+" h", val:adicionalNoturno},
-    {cod:"060", desc:"Hora Extra 50%", ref:horas50+" h", val:valorHE50},
-    {cod:"061", desc:"Hora Extra 100%", ref:horas100+" h", val:valorHE100},
-    {cod:"062", desc:"Domingo/Feriado", ref:feriados+" dia(s)", val:valorDomingo}
-  ];
-  if (vtIndenizacao>0) lancamentos.push({cod:"100", desc:"Indenização Vale-Transporte", ref:diasVT+" dias", val:vtIndenizacao});
-  lancamentos.push({cod:"310", desc:"INSS", ref:aliqMedia.toFixed(2)+"%", val:-descontoINSS});
-  if (usaVT) lancamentos.push({cod:"320", desc:"Desconto Vale-Transporte 6%", ref:"6%", val:-descontoVT});
-
-  const totalProventos = lancamentos.filter(l=>l.val>0).reduce((a,b)=>a+b.val,0);
-  const totalDescontos = lancamentos.filter(l=>l.val<0).reduce((a,b)=>a+b.val,0)*-1;
-  const totalLiquido = totalProventos - totalDescontos;
-
-  let linhas = '';
-  lancamentos.forEach(l=>{
-    const classe = l.val<0 ? 'desconto' : 'provento';
-    const sinal = l.val<0 ? '-' : '';
-    linhas += `<tr><td>${l.cod} - ${l.desc}</td><td>${l.ref}</td><td class="${classe}">${sinal} ${formatarValor(Math.abs(l.val))}</td></tr>`;
+/* tema */
+(function () {
+  let saved = null; try { saved = localStorage.getItem('holerite:tema'); } catch (e) {}
+  const dark = saved ? saved === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('themeBtn').addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('holerite:tema', next); } catch (e) {}
   });
+})();
 
-  const html = `
-  <div id="holeritePDF">
-    <h2 style="text-align:center;">Holerite</h2>
-    <p><strong>Salário mensal:</strong> ${formatarValor(salario)} |
-       <strong>VDT:</strong> ${formatarValor(vdt)} |
-       <strong>VHN:</strong> ${formatarValor(vhn)}</p>
-    <table>
-      <thead>
-        <tr><th>Descrição</th><th>Referência</th><th>Valor</th></tr>
-      </thead>
-      <tbody>
-        ${linhas}
-        <tr class="totais"><td colspan="2">Total de Proventos</td><td class="provento">${formatarValor(totalProventos)}</td></tr>
-        <tr class="totais"><td colspan="2">Total de Descontos</td><td class="desconto">${formatarValor(totalDescontos)}</td></tr>
-        <tr class="linha-total-liquido"><td colspan="2">Total Líquido a Receber</td><td class="provento">${formatarValor(totalLiquido)}</td></tr>
-      </tbody>
-    </table>
-    <p class="rodape">Base FGTS: ${formatarValor(baseINSS)} | FGTS (8%): ${formatarValor(fgts)}</p>
-  </div>`;
+carregar(); render();
 
-  document.getElementById('resultado').innerHTML = html;
-  document.getElementById('btnPdf').style.display = "inline-block";
-}
-
-function gerarPDF(){
-  const elemento = document.getElementById('holeritePDF');
-  const opt = {
-    margin: 10,
-    filename: 'holerite.pdf',
-    image: { type: 'jpeg', quality: 0.98 },
-    html2canvas: { scale: 2 },
-    jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-  };
-  html2pdf().from(elemento).set(opt).save();
+/* PWA */
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      const avisar = w => {
+        const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
+        d.innerHTML = 'Nova versão disponível <button type="button">Atualizar</button>';
+        d.querySelector('button').onclick = () => w.postMessage('skipWaiting');
+        document.body.appendChild(d);
+      };
+      if (reg.waiting && navigator.serviceWorker.controller) avisar(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const w = reg.installing;
+        w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) avisar(w); });
+      });
+    }).catch(() => {});
+    let recarregou = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recarregou) { recarregou = true; location.reload(); } });
+  });
 }
 </script>
 </body>
 </html>
-
