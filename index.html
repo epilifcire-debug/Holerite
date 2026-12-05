@@ -217,8 +217,8 @@ details.memo[open] summary::after{content:"−"}
       </div>
       <div class="grid" id="vtCampos" hidden>
         <div class="field full"><label for="diasVT"><span class="code">100</span> Dias com vale-transporte</label><input type="text" inputmode="numeric" class="num" id="diasVT" placeholder="Ex.: 22"></div>
-        <div class="field"><label for="valorIda">Passagem de ida</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="valorIda" placeholder="0,00"></div></div>
-        <div class="field"><label for="valorVolta">Passagem de volta</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="valorVolta" placeholder="0,00"></div></div>
+        <div class="field"><label for="valorIda">Passagem de ida</label><div class="prefix"><span>R$</span><input type="text" inputmode="numeric" class="num" id="valorIda" data-moeda placeholder="0,00"></div></div>
+        <div class="field"><label for="valorVolta">Passagem de volta</label><div class="prefix"><span>R$</span><input type="text" inputmode="numeric" class="num" id="valorVolta" data-moeda placeholder="0,00"></div></div>
         <label class="check full"><input type="checkbox" id="vtNoHolerite" checked><span>Mostrar o valor do vale como provento no holerite (como era no app antigo)</span></label>
       </div>
     </section>
@@ -283,7 +283,7 @@ details.memo[open] summary::after{content:"−"}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.1.0';
+const APP_VERSION = 'v2.2.0';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas 2026 ===== */
@@ -525,14 +525,35 @@ document.querySelectorAll('input[data-hora]').forEach(el => {
   el.addEventListener('beforeinput', e => {
     if (e.inputType && e.inputType.startsWith('delete')) {
       e.preventDefault();
-      el.value = mascaraHora(el.value.replace(/\D/g, '').slice(0, -1));
+      const tudo = el.selectionStart !== el.selectionEnd; // texto selecionado: apaga o campo
+      el.value = tudo ? '' : mascaraHora(el.value.replace(/\D/g, '').slice(0, -1));
       atualizar();
     }
   });
   el.addEventListener('input', () => { el.value = mascaraHora(el.value); });
 });
+// Máscara de dinheiro: digita só números, os dois últimos são os centavos (450 → 4,50)
+function mascaraMoeda(dig) {
+  dig = dig.replace(/\D/g, '').replace(/^0+/, '');
+  if (!dig) return '';
+  return (Number(dig) / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+document.querySelectorAll('input[data-moeda]').forEach(el => {
+  el.addEventListener('beforeinput', e => {
+    if (e.inputType && e.inputType.startsWith('delete')) {
+      e.preventDefault();
+      const tudo = el.selectionStart !== el.selectionEnd; // texto selecionado: apaga o campo
+      el.value = tudo ? '' : mascaraMoeda(el.value.replace(/\D/g, '').slice(0, -1));
+      atualizar();
+    }
+  });
+  el.addEventListener('input', () => { el.value = mascaraMoeda(el.value); });
+});
 // dados salvos em outro formato (35:37 ou 35,5) viram 00h:00m
 function normalizarHoras() {
+  document.querySelectorAll('input[data-moeda]').forEach(el => {
+    const v = parseBR(el.value); if (el.value && Number.isFinite(v)) el.value = v ? fmt(v) : '';
+  });
   document.querySelectorAll('input[data-hora]').forEach(el => {
     const v = parseHoras(el.value); if (el.value && Number.isFinite(v)) el.value = v ? fmtHM(v) : '';
   });
