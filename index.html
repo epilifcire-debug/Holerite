@@ -128,6 +128,28 @@ details.memo[open] summary::after{content:"−"}
   .mbar b{font-family:var(--mono);font-size:18px}
 }
 
+/* leitura por foto */
+.scan{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 18px!important}
+.scan .hint{margin:2px 0 0}
+.scan label.btn{flex:none}
+@media (max-width:480px){.scan{flex-direction:column;align-items:stretch}.scan label.btn{justify-content:center}}
+dialog#leitura{border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);padding:0;width:min(520px,calc(100vw - 24px));box-shadow:var(--shadow)}
+dialog#leitura::backdrop{background:rgba(20,24,31,.45)}
+.lei{padding:20px}
+.lei h2{margin:0 0 12px;font-size:17px}
+.lei-prog p{margin:0 0 8px;color:var(--muted);font-size:14px}
+.barra{height:6px;background:var(--surface-2);border:1px solid var(--line);border-radius:99px;overflow:hidden}
+.barra span{display:block;height:100%;width:0;background:var(--accent);transition:width .2s ease}
+.lei-topo{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+.lei-topo canvas{width:120px;height:auto;border:1px solid var(--line);border-radius:8px;flex:none;background:#fff}
+.selo{margin:0;font-size:13.5px;padding:8px 10px;border-radius:var(--radius-sm);background:var(--surface-2)}
+.selo.ok{background:var(--accent-soft);color:var(--ink)}
+.selo.alerta{background:var(--neg-soft)}
+.lei-tab td{padding:7px 4px;font-size:13.5px}
+.lei-tab td:last-child{text-align:right;font-family:var(--mono)}
+.lei-avisos{margin:10px 0 0;padding-left:18px;font-size:12.5px;color:var(--muted)}
+.lei-avisos li{margin:3px 0}
+
 /* footer */
 .foot{max-width:1240px;margin:0 auto;padding:0 20px 28px;text-align:center;font-size:12.5px;color:var(--muted)}
 .foot a{text-decoration:none;font-weight:600;color:var(--ink)}
@@ -164,6 +186,17 @@ details.memo[open] summary::after{content:"−"}
 
 <main class="wrap">
   <form id="form" novalidate autocomplete="off">
+    <section class="card scan">
+      <div>
+        <h2>Ler recibo por foto</h2>
+        <p class="hint">Tire uma foto do recibo da empresa e o app preenche os campos. A leitura acontece no seu aparelho; a foto não é enviada.</p>
+      </div>
+      <label class="btn primary" for="fotoRecibo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+        Escolher foto
+      </label>
+      <input type="file" id="fotoRecibo" accept="image/*" hidden>
+    </section>
     <section class="card">
       <h2>Identificação</h2>
       <p class="hint">Opcional — aparece no cabeçalho do holerite e no PDF.</p>
@@ -273,6 +306,28 @@ details.memo[open] summary::after{content:"−"}
   </aside>
 </main>
 
+<dialog id="leitura" aria-labelledby="leituraTitulo">
+  <form method="dialog" class="lei">
+    <h2 id="leituraTitulo">Leitura do recibo</h2>
+    <div id="leituraProgresso" class="lei-prog">
+      <p id="leituraEtapa">Preparando…</p>
+      <div class="barra"><span id="leituraBarra"></span></div>
+    </div>
+    <div id="leituraResultado" hidden>
+      <div class="lei-topo">
+        <canvas id="leituraMini" width="160" height="110" aria-hidden="true"></canvas>
+        <p id="leituraSelo" class="selo"></p>
+      </div>
+      <table class="lei-tab"><tbody id="leituraLinhas"></tbody></table>
+      <ul id="leituraAvisos" class="lei-avisos"></ul>
+    </div>
+    <div class="actions">
+      <button class="btn primary" value="ok" id="leituraOk" disabled>Preencher campos</button>
+      <button class="btn" value="cancel" id="leituraCancelar">Cancelar</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="mbar" aria-live="polite">
   <div><small>Líquido a receber</small><b id="mLiquido">R$ 0,00</b></div>
   <a class="btn primary" href="#holeriteCol">Ver holerite</a>
@@ -285,7 +340,7 @@ details.memo[open] summary::after{content:"−"}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.5.0';
+const APP_VERSION = 'v2.6.0';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas oficiais por competência ===== */
@@ -753,6 +808,145 @@ function alertaPdf() {
   document.body.appendChild(d); setTimeout(() => d.remove(), 4000);
 }
 
+/* ===== Leitura do recibo por foto (Tesseract, no aparelho) ===== */
+let ocrWorker = null;
+const etapa = (txt, pct) => { $('leituraEtapa').textContent = txt; if (pct != null) $('leituraBarra').style.width = Math.round(pct * 100) + '%'; };
+async function prepararOCR() {
+  if (!window.LeitorHolerite) await loadScript('leitor-holerite.js?' + APP_VERSION);
+  if (!window.Tesseract) await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+  if (!ocrWorker) {
+    etapa('Baixando o leitor (só na primeira vez)…', 0.05);
+    ocrWorker = await Tesseract.createWorker('por', 1, {
+      logger: m => { if (m.status === 'recognizing text' && leituraAtiva) $('leituraBarra').style.width = Math.round(leituraBase + m.progress * leituraPeso) + '%'; }
+    });
+  }
+}
+let leituraAtiva = false, leituraBase = 0, leituraPeso = 0;
+// desenha a foto girada (graus no sentido horário + ajuste fino), em tons de cinza, com o lado maior = lado
+function desenhar(img, graus, lado, ajuste = 0, filtro = 'grayscale(1) contrast(1.25)') {
+  const deitada = graus % 180 !== 0;
+  const w0 = deitada ? img.height : img.width, h0 = deitada ? img.width : img.height;
+  const esc = lado / Math.max(w0, h0);
+  const W = Math.round(w0 * esc), H = Math.round(h0 * esc);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d');
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); x.filter = filtro;
+  x.translate(W / 2, H / 2); x.rotate((graus + ajuste) * Math.PI / 180);
+  x.drawImage(img, -img.width * esc / 2, -img.height * esc / 2, img.width * esc, img.height * esc);
+  return c;
+}
+// ângulo da inclinação: o que deixa as linhas de texto mais "retas" (perfil horizontal com mais contraste)
+function inclinacao(img, graus) {
+  let melhor = { a: 0, s: -1 };
+  for (let a = -5; a <= 5.001; a += 0.25) {
+    const c = desenhar(img, graus, 700, a, 'grayscale(1)'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const linhas = new Array(c.height).fill(0);
+    for (let y = 0; y < c.height; y++) for (let xx = 0; xx < c.width; xx += 2) if (d[(y * c.width + xx) * 4] < 140) linhas[y]++;
+    let s = 0; for (let y = 1; y < linhas.length; y++) s += (linhas[y] - linhas[y - 1]) ** 2;
+    if (s > melhor.s) melhor = { a, s };
+  }
+  return melhor.a;
+}
+const pontos = t => (t.match(/sal.rio|descanso|hora\s*extra|inss|vale|proventos|recibo|pagamento|refer.ncia/gi) || []).length;
+async function ocr(canvas, base, peso) { leituraBase = base; leituraPeso = peso; return (await ocrWorker.recognize(canvas)).data.text; }
+
+async function lerFoto(file) {
+  const dlg = $('leitura');
+  $('leituraResultado').hidden = true; $('leituraProgresso').hidden = false; $('leituraOk').disabled = true;
+  etapa('Preparando…', 0.02); dlg.showModal(); leituraAtiva = true;
+  try {
+    await prepararOCR();
+    const img = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => createImageBitmap(file));
+    // 1) posição: o recibo é deitado, então numa foto em pé o texto costuma estar de lado
+    etapa('Procurando a posição da foto…', 0.1);
+    const ordem = img.height > img.width ? [270, 90, 0, 180] : [0, 180, 270, 90];
+    let graus = ordem[0], melhor = -1;
+    for (let i = 0; i < ordem.length; i++) {
+      const p = pontos(await ocr(desenhar(img, ordem[i], 1300), 10 + i * 8, 8));
+      if (p > melhor) { melhor = p; graus = ordem[i]; }
+      if (p >= 4) break;
+    }
+    // 2) endireita e lê em boa resolução
+    etapa('Endireitando a foto…', 0.45);
+    const ajuste = inclinacao(img, graus);
+    const opts = { divisor: Number($('divisor').value), salario: parseBR($('salario').value) || null, passagem: (parseBR($('valorIda').value) || 0) + (parseBR($('valorVolta').value) || 0), diasDoMes, calcInss: (b, comp) => { const t = TAB; TAB = tabelaDe(comp); const v = calcINSS(b).valor; TAB = t; return v; } };
+    etapa('Lendo o recibo…', 0.5);
+    const lado = Math.min(2800, Math.max(2200, Math.max(img.width, img.height)));
+    const lidos = [LeitorHolerite.lerTexto(await ocr(desenhar(img, graus, lado, ajuste), 50, 22))];
+    let r = LeitorHolerite.montar(lidos, opts);
+    // 3) se não conferiu com os totais, lê de novo ampliada e mais contrastada e junta as duas leituras
+    if (r.confere < 2) {
+      etapa('Conferindo com uma segunda leitura…', 0.72);
+      lidos.push(LeitorHolerite.lerTexto(await ocr(desenhar(img, graus, Math.min(3600, lado * 1.5), ajuste, 'grayscale(1) contrast(1.6)'), 72, 26)));
+      const r2_ = LeitorHolerite.montar(lidos, opts);
+      if (r2_.confere >= r.confere) r = r2_;
+    }
+    const mini = desenhar(img, graus, 320, ajuste, 'none'), mc = $('leituraMini');
+    mc.width = mini.width; mc.height = mini.height; mc.getContext('2d').drawImage(mini, 0, 0);
+    mostrarLeitura(r);
+  } catch (e) {
+    console.error(e);
+    etapa('Não consegui ler a foto. Verifique a internet (o leitor é baixado na primeira vez) e tente de novo.', 0);
+  } finally { leituraAtiva = false; }
+}
+
+let leituraAtual = null;
+function mostrarLeitura(r) {
+  leituraAtual = r;
+  const c = r.campos || {};
+  $('leituraProgresso').hidden = true; $('leituraResultado').hidden = false;
+  const selo = $('leituraSelo');
+  if (r.confere >= 2) { selo.className = 'selo ok'; selo.textContent = `Conferido: as verbas somam ${brl(r.baseCalculada)}, igual à base do INSS do recibo.`; }
+  else if (r.confere >= 1) { selo.className = 'selo ok'; selo.textContent = 'Conferido com os totais do recibo, mas um valor foi calculado pela diferença.'; }
+  else { selo.className = 'selo alerta'; selo.textContent = 'Não consegui conferir com os totais do recibo. Revise os campos depois de preencher.'; }
+  const comp = c.competencia ? new Date(c.competencia + '-02').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }) : null;
+  const linhas = [
+    ['Competência', comp || 'não lida — confira'],
+    ['Salário', c.salario ? brl(c.salario) : '—'],
+    ['Divisor de horas', c.divisor ? c.divisor + ' h' + (c.divisorDoRecibo ? '' : ' (o da tela)') : '—'],
+    ['049 · Domingos e feriados (DSR)', c.dsrDias ? c.dsrDias + ' dia(s)' : '—'],
+    ['050 · Horas noturnas', c.horasNoturnas ? fmtHM(c.horasNoturnas) : '—'],
+    ['053 · Adic. not. hrs. reduzidas', c.horasReduz ? numRef(c.horasReduz) : '—'],
+    ['060 · Hora extra 50%', c.horas50 ? fmtHM(c.horas50) : '—'],
+    ['061 · Hora extra 100%', c.horas100 ? fmtHM(c.horas100) : '—'],
+    ['100 · Vale-transporte', c.vtValor ? brl(c.vtValor) + (c.diasVT ? ` · ${c.diasVT} dias` : '') : '—']
+  ];
+  $('leituraLinhas').innerHTML = linhas.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('');
+  const av = [...(r.avisos || [])];
+  if (!c.competencia) av.unshift('Não consegui ler a competência: confira o mês no formulário.');
+  $('leituraAvisos').innerHTML = av.map(a => `<li>${esc(a)}</li>`).join('');
+  $('leituraOk').disabled = !c.salario;
+}
+function aplicarLeitura(c) {
+  if (c.competencia) $('competencia').value = c.competencia;
+  $('salario').value = fmt(c.salario);
+  if ([...$('divisor').options].some(o => o.value === String(c.divisor))) $('divisor').value = String(c.divisor);
+  $('diasPagos').value = ''; $('diasUteis').value = '';
+  $('dsrDias').value = c.dsrDias ? String(c.dsrDias) : '';
+  $('horas50').value = c.horas50 ? fmtHM(c.horas50) : '';
+  $('horas100').value = c.horas100 ? fmtHM(c.horas100) : '';
+  $('horasNoturnas').value = c.horasNoturnas ? fmtHM(c.horasNoturnas) : '';
+  $('horasReduz').value = c.horasReduz ? numRef(c.horasReduz) : '';
+  $('domingos').value = ''; // no recibo os domingos já vêm como hora extra 100%
+  if (c.diasVT) { setVT(true); $('diasVT').value = String(c.diasVT); $('vtNoHolerite').checked = true; }
+  ['empresa', 'funcionario', 'cargo'].forEach(k => { if (c[k] && !$(k).value.trim()) $(k).value = c[k]; });
+  atualizar();
+}
+function aviso(msg, ms = 4500) {
+  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg;
+  document.body.appendChild(d); setTimeout(() => d.remove(), ms);
+}
+$('fotoRecibo').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) lerFoto(f); });
+$('leitura').addEventListener('close', () => {
+  if ($('leitura').returnValue !== 'ok' || !leituraAtual) return;
+  aplicarLeitura(leituraAtual.campos);
+  const c = calcular(ler());
+  if (leituraAtual.totProv) aviso(quaseIgual(c.totProv, leituraAtual.totProv) ? `Campos preenchidos. Total de proventos igual ao recibo: ${brl(c.totProv)}.` : `Campos preenchidos. Proventos: app ${brl(c.totProv)} · recibo ${brl(leituraAtual.totProv)} — confira os campos.`, 6000);
+  else aviso('Campos preenchidos. Confira com o recibo.');
+  document.getElementById('holeriteCol').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+const quaseIgual = (a, b) => Math.abs(a - b) < 0.015;
+
 /* tema */
 (function () {
   let saved = null; try { saved = localStorage.getItem('holerite:tema'); } catch (e) {}
@@ -783,8 +977,10 @@ if ('serviceWorker' in navigator) {
         w && w.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) avisar(w); });
       });
     }).catch(() => {});
+    // só recarrega quando uma versão nova assume; na primeira instalação não (apagaria o que já foi digitado)
+    const tinhaControle = !!navigator.serviceWorker.controller;
     let recarregou = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!recarregou) { recarregou = true; location.reload(); } });
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinhaControle && !recarregou) { recarregou = true; location.reload(); } });
   });
 }
 </script>
