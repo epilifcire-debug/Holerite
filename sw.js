@@ -1,6 +1,6 @@
 // Holerite — service worker. Troque a versão a cada deploy.
-const CACHE = 'holerite-v2.8.2';
-const SHELL = ['./', './index.html', './404.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'holerite-v2.9.0';
+const SHELL = ['./', './index.html', './404.html', './manifest.webmanifest', './icons/favicon.png', './icons/logo-simbolo.png', './icons/logo.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); });
 self.addEventListener('activate', e => {

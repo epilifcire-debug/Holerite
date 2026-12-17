@@ -3,15 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Holerite · Simulador de contracheque 2026</title>
+<title>Meu Holerite · Simulador de contracheque</title>
 <meta name="description" content="Simule seu contracheque com as tabelas de 2026: INSS progressivo com teto, IRRF com a isenção até R$ 5 mil, horas extras, adicional noturno, DSR e vale-transporte.">
 <meta name="theme-color" content="#F4F2EC" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14181F" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="icon" href="icons/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Holerite">
+<meta name="apple-mobile-web-app-title" content="Meu Holerite">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -36,7 +36,7 @@ a{color:inherit}
 
 /* header */
 .top{max-width:1240px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 20px 6px;display:flex;align-items:center;gap:12px}
-.mark{width:36px;height:36px;border-radius:50%;flex:none}
+.mark{width:40px;height:40px;object-fit:contain;flex:none}
 .top h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
 .top p{margin:0;color:var(--muted);font-size:13px}
 .top .spacer{flex:1}
@@ -168,9 +168,9 @@ dialog#leitura::backdrop{background:rgba(20,24,31,.45)}
 </head>
 <body>
 <header class="top">
-  <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#0E6B50"/><rect x="19" y="14" width="26" height="36" rx="3" fill="#fff"/><rect x="24" y="21" width="16" height="3" rx="1.5" fill="#0E6B50"/><rect x="24" y="28" width="12" height="2.4" rx="1.2" fill="#9BC9B8"/><rect x="24" y="33" width="14" height="2.4" rx="1.2" fill="#9BC9B8"/><rect x="24" y="41" width="16" height="3" rx="1.5" fill="#0E6B50"/></svg>
+  <img class="mark" src="icons/logo-simbolo.png" alt="" width="40" height="40">
   <div>
-    <h1>Holerite</h1>
+    <h1>Meu Holerite</h1>
     <p>Simulador de contracheque · tabelas 2025 e 2026</p>
   </div>
   <div class="spacer"></div>
@@ -329,7 +329,7 @@ dialog#leitura::backdrop{background:rgba(20,24,31,.45)}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.8.2';
+const APP_VERSION = 'v2.9.0';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas oficiais por competência ===== */

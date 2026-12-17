@@ -1,6 +1,6 @@
 {
-  "name": "Holerite · Simulador de contracheque",
-  "short_name": "Holerite",
+  "name": "Meu Holerite",
+  "short_name": "Meu Holerite",
   "description": "Simule seu contracheque com as tabelas de 2026.",
   "start_url": "./",
   "scope": "./",
