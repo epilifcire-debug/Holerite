@@ -329,7 +329,7 @@ dialog#leitura::backdrop{background:rgba(20,24,31,.45)}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.8.1';
+const APP_VERSION = 'v2.8.2';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas oficiais por competência ===== */
@@ -824,7 +824,7 @@ function lerFolhaPonto(texto, jornadaPadrao) {
   const h = L.findIndex(r => r.some(c => /^entrada$/i.test(c)) && r.some(c => /^sa[ií]da$/i.test(c)));
   if (h < 0) throw new Error('Não achei a linha de títulos (Data, Entrada, Saída…).');
   const col = re => L[h].findIndex(c => re.test(c));
-  const C = { data: col(/^data$/i), sit: col(/situa/i), ent: col(/^entrada$/i), si: col(/sa[ií]da\s*intervalo/i), vi: col(/volta/i), sai: col(/^sa[ií]da$/i), xi: col(/extra\s*in/i), xf: col(/extra\s*fim/i) };
+  const C = { data: col(/^data$/i), sit: col(/situa/i), ent: col(/^entrada$/i), si: col(/sa[ií]da\s*intervalo/i), vi: col(/volta/i), sai: col(/^sa[ií]da$/i), xi: col(/extra\s*in/i), xf: col(/extra\s*fim/i), ti: col(/turno\s*in/i), tf: col(/turno\s*fim/i) };
   let jornada = jornadaPadrao, turno = null;
   const lj = L.slice(0, h).find(r => /jornada/i.test(r[0] || ''));
   if (lj && minutos(lj[1]) != null) jornada = minutos(lj[1]);
@@ -843,6 +843,8 @@ function lerFolhaPonto(texto, jornadaPadrao) {
     const sit = (r[C.sit] || '').toLowerCase();
     const v = k => C[k] < 0 ? null : minutos(r[C[k]]);
     const temIntervalo = v('si') != null && v('vi') != null;
+    // turno do dia, quando foi outro que o do cabeçalho (ex.: 10:30 às 16:30)
+    const turnoDia = v('ti') != null && v('tf') != null ? [v('ti'), v('tf')] : turno;
     const trechos = (temIntervalo ? [trecho(v('ent'), v('si')), trecho(v('vi'), v('sai'))] : [trecho(v('ent'), v('sai'))])
       .concat([trecho(v('xi'), v('xf'))]).filter(Boolean);
     const trab = trechos.reduce((a, [x, y2]) => a + y2 - x, 0);
@@ -852,7 +854,7 @@ function lerFolhaPonto(texto, jornadaPadrao) {
     const not = trechos.reduce((a, s2) => a + noturno(s2), 0);
     if (/domingo|feriado\s*trab/.test(sit) || (trab > 0 && dataObj.getDay() === 0)) { t.he100 += trab; t.not += not; } // shortcut: noturno em domingo fica só com 20%; separar se houver domingo depois das 22h
     else if (trab > 0) {
-      const fora = turno ? trab - trechos.reduce((a, [x, y2]) => a + Math.max(0, Math.min(y2, turno[1]) - Math.max(x, turno[0])), 0) : Math.max(0, trab - jornada);
+      const fora = turnoDia ? trab - trechos.reduce((a, [x, y2]) => a + Math.max(0, Math.min(y2, turnoDia[1]) - Math.max(x, turnoDia[0])), 0) : Math.max(0, trab - jornada);
       const extNot = Math.min(not, fora); // shortcut: supõe a parte noturna do dia dentro da extra (turno que acaba até 22h), rever para turno noturno
       t.he50 += fora - extNot; t.heNot += extNot; t.not += not - extNot;
     }
