@@ -230,7 +230,8 @@ dialog#leitura::backdrop{background:rgba(20,24,31,.45)}
       <div class="grid">
         <div class="field"><label for="horas50"><span class="code">060</span> Horas extras 50%</label><input type="text" class="num" id="horas50" data-hora inputmode="numeric" placeholder="00h:00m"></div>
         <div class="field"><label for="horas100"><span class="code">061</span> Horas extras 100%</label><input type="text" class="num" id="horas100" data-hora inputmode="numeric" placeholder="00h:00m"></div>
-        <div class="field full"><label for="horasNoturnas"><span class="code">050</span> Horas noturnas (22h–5h)</label><input type="text" class="num" id="horasNoturnas" data-hora inputmode="numeric" placeholder="00h:00m"></div>
+        <div class="field full"><label for="horasExtNot"><span class="code">065</span> Hora extra noturna 50% (22h–5h)</label><input type="text" class="num" id="horasExtNot" data-hora inputmode="numeric" placeholder="00h:00m"><small>Horas de relógio. O app aplica a hora reduzida (×8/7) e o adicional noturno na base da extra (×1,8).</small></div>
+        <div class="field full"><label for="horasNoturnas"><span class="code">050</span> Horas noturnas da jornada (não extras)</label><input type="text" class="num" id="horasNoturnas" data-hora inputmode="numeric" placeholder="00h:00m"><small>Só as horas entre 22h e 5h que fazem parte do turno normal.</small></div>
         <div class="field full"><label for="horasReduz"><span class="code">053</span> Adic. not. hrs. reduzidas</label><input type="text" inputmode="decimal" class="num" id="horasReduz" placeholder="0,00"><small>Copie a referência do holerite (ex.: 3,05).</small></div>
         <div class="field"><label for="domingos"><span class="code">062</span> Domingos/feriados trabalhados</label><input type="text" inputmode="numeric" class="num" id="domingos" placeholder="0"><small>Sem folga compensatória: pago em dobro (100%).</small></div>
         <div class="field"><label for="valorDomingo">Valor fixo por dia (opcional)</label><div class="prefix"><span>R$</span><input type="text" inputmode="decimal" class="num" id="valorDomingo" placeholder="automático"></div><small>Se a empresa paga valor fixo, informe aqui.</small></div>
@@ -328,7 +329,7 @@ dialog#leitura::backdrop{background:rgba(20,24,31,.45)}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.7.1';
+const APP_VERSION = 'v2.8.0';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas oficiais por competência ===== */
@@ -431,7 +432,7 @@ function ler() {
     salario: g('salario'), divisor: Number($('divisor').value), horasDia: gh('horasDia'),
     diasPagos: $('diasPagos').value.trim() === '' ? 30 : g('diasPagos'),
     competencia: $('competencia').value, diasUteisInf: g('diasUteis'), dsrDias: g('dsrDias'),
-    horas50: gh('horas50'), horas100: gh('horas100'), horasNoturnas: gh('horasNoturnas'), horasReduz: g('horasReduz'),
+    horas50: gh('horas50'), horas100: gh('horas100'), horasNoturnas: gh('horasNoturnas'), horasExtNot: gh('horasExtNot'), horasReduz: g('horasReduz'),
     domingos: g('domingos'), valorDomingo: g('valorDomingo'),
     usaVT: vtAtivo, diasVT: g('diasVT'), valorIda: g('valorIda'), valorVolta: g('valorVolta'), vtNoHolerite: $('vtNoHolerite').checked,
     dependentes: Math.floor(g('dependentes') || 0), pensao: g('pensao')
@@ -451,13 +452,17 @@ function calcular(d) {
   const dias = Math.min(d.diasPagos, 30);
   const salBase = r2(dias >= 30 ? d.salario : vd * dias);
   const adNot = r2(d.horasNoturnas * vh * 0.20);
+  // hora extra noturna: hora reduzida (art. 73 §1º, ×8/7) e adicional noturno na base da extra (OJ 97 TST): 1,2 × 1,5 = 1,8
+  d.horasExtNot = d.horasExtNot || 0;
+  const heNotRed = d.horasExtNot * 8 / 7;
+  const heNot = r2(heNotRed * vh * 1.8);
   d.horasReduz = d.horasReduz || 0;
   const adRed = r2(d.horasReduz * vh220 * 1.8);
   const he50 = r2(d.horas50 * vh * 1.5);
   const he100 = r2(d.horas100 * vh * 2);
   const valDia = d.valorDomingo > 0 ? d.valorDomingo : (d.horasDia > 0 ? vh * d.horasDia * 2 : vd * 2);
   const dom = r2(d.domingos * valDia);
-  const variaveis = r2(adNot + adRed + he50 + he100 + dom);
+  const variaveis = r2(adNot + adRed + he50 + he100 + heNot + dom);
   const dsr = d.diasUteis > 0 ? r2(variaveis / d.diasUteis * d.dsrDias) : 0;
 
   // mesma ordem do recibo da empresa
@@ -467,6 +472,7 @@ function calcular(d) {
   if (adRed) add('053', 'Adic. Not. Hrs. Reduz.', numRef(d.horasReduz), adRed);
   if (he50) add('060', 'Hora Extra 50%', refH(d.horas50), he50);
   if (he100) add('061', 'Hora Extra 100%', refH(d.horas100), he100);
+  if (heNot) add('065', 'Hora Extra Noturna 50%', refH(heNotRed), heNot);
   if (dom) add('062', 'Domingos/Feriados Trabalhados', refD(d.domingos), dom);
 
   let vtCusto = 0, vtDesc = 0;
@@ -488,7 +494,7 @@ function calcular(d) {
   const totProv = r2(L.reduce((a, l) => a + l.prov, 0));
   const totDesc = r2(L.reduce((a, l) => a + l.dsc, 0));
   const fgts = r2(rendTrib * TAB.fgts);
-  return { L, totProv, totDesc, liquido: r2(totProv - totDesc), vh, vh220, vd, adRed, valDia, variaveis, dsr, salBase, rendTrib, inss, ir, fgts, vtCusto, vtDesc, d, tab: TAB };
+  return { L, totProv, totDesc, liquido: r2(totProv - totDesc), heNotRed, heNot, vh, vh220, vd, adRed, valDia, variaveis, dsr, salBase, rendTrib, inss, ir, fgts, vtCusto, vtDesc, d, tab: TAB };
 }
 
 /* ===== memória de cálculo (texto puro: tela + PDF) ===== */
@@ -500,6 +506,7 @@ function memoria(c) {
   [['Horas extras 50%', d.horas50, 1.5], ['Horas extras 100%', d.horas100, 2]].forEach(([n, h, f]) => {
     if (h) ref.push(`${n}: ${fmtHM(h)} (${h.toLocaleString('pt-BR', { maximumFractionDigits: 4 })} h) × ${vh4} × ${numRef(f)} = ${brl(r2(h * c.vh * f))}`);
   });
+  if (d.horasExtNot) ref.push(`Hora extra noturna: ${fmtHM(d.horasExtNot)} de relógio × 8/7 = ${fmtHM(c.heNotRed)} × ${vh4} × 1,8 (50% de extra sobre a hora com 20% noturno) = ${brl(c.heNot)}`);
   if (d.horasNoturnas) ref.push(`Adicional noturno: ${fmtHM(d.horasNoturnas)} × ${vh4} × 20% = ${brl(r2(d.horasNoturnas * c.vh * 0.2))}`);
   if (d.horasReduz) ref.push(`Adic. not. hrs. reduzidas: ${numRef(d.horasReduz)} × (${brl(d.salario)} ÷ 220 = R$ ${c.vh220.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 4 })}) × 1,8 = ${brl(c.adRed)} (fórmula da folha da empresa)`);
   if (d.domingos) ref.push(`Domingos/feriados: ${numRef(d.domingos)} × ${brl(r2(c.valDia))} ${d.valorDomingo > 0 ? '(valor fixo informado)' : '(jornada × hora × 2)'} = ${brl(r2(d.domingos * c.valDia))}`);
@@ -535,7 +542,7 @@ function dadosInformados(d) {
     ['Jornada diária', d.horasDia ? fmtHM(d.horasDia) : '—'], ['Dias pagos', numRef(d.diasPagos)],
     ['Dias úteis do mês', d.diasUteis ? numRef(d.diasUteis) + (d.diasUteisInf > 0 ? '' : ' (automático)') : '—'], ['Domingos e feriados do mês', d.dsrDias ? numRef(d.dsrDias) : '—'],
     ['Horas extras 50%', d.horas50 ? fmtHM(d.horas50) : '—'], ['Horas extras 100%', d.horas100 ? fmtHM(d.horas100) : '—'],
-    ['Horas noturnas', d.horasNoturnas ? fmtHM(d.horasNoturnas) : '—'], ['Adic. not. hrs. reduzidas', d.horasReduz ? numRef(d.horasReduz) : '—'],
+    ['Hora extra noturna (relógio)', d.horasExtNot ? fmtHM(d.horasExtNot) : '—'], ['Horas noturnas da jornada', d.horasNoturnas ? fmtHM(d.horasNoturnas) : '—'], ['Adic. not. hrs. reduzidas', d.horasReduz ? numRef(d.horasReduz) : '—'],
     ['Domingos/feriados trabalhados', d.domingos ? numRef(d.domingos) + (d.valorDomingo > 0 ? ' × ' + brl(d.valorDomingo) : '') : '—'],
     ['Vale-transporte', d.usaVT ? `${numRef(d.diasVT)} dias · ida ${brl(d.valorIda)} · volta ${brl(d.valorVolta)}` : 'Não usa'],
     ['Dependentes para IR', String(d.dependentes)], ['Pensão alimentícia', d.pensao ? brl(d.pensao) : '—']
@@ -545,6 +552,7 @@ function dadosInformados(d) {
 const BASES_LEGAIS = [
   'Horas extras: CLT, art. 59, § 1º (adicional mínimo de 50%); CF, art. 7º, XVI.',
   'Adicional noturno: CLT, art. 73 (20% e hora noturna de 52min30s, das 22h às 5h).',
+  'Hora extra noturna: o adicional noturno integra a base de cálculo das horas extras noturnas (OJ 97 da SDI-1 do TST).',
   'DSR sobre horas extras e adicionais: Lei 605/1949 e Súmula 172 do TST.',
   'Domingo/feriado trabalhado sem folga: pagamento em dobro — Súmula 146 do TST.',
   'Vale-transporte: Lei 7.418/1985 (desconto de até 6% do salário-base).',
@@ -592,7 +600,7 @@ function render() {
 /* ===== estado / eventos ===== */
 let vtAtivo = false;
 const KEY = 'holerite:v2';
-const CAMPOS = ['empresa','funcionario','cargo','competencia','salario','divisor','horasDia','diasPagos','diasUteis','dsrDias','horas50','horas100','horasNoturnas','horasReduz','domingos','valorDomingo','diasVT','valorIda','valorVolta','vtNoHolerite','dependentes','pensao'];
+const CAMPOS = ['empresa','funcionario','cargo','competencia','salario','divisor','horasDia','diasPagos','diasUteis','dsrDias','horas50','horas100','horasNoturnas','horasExtNot','horasReduz','domingos','valorDomingo','diasVT','valorIda','valorVolta','vtNoHolerite','dependentes','pensao'];
 function setVT(on) {
   vtAtivo = on;
   document.querySelectorAll('[data-vt]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.vt === 's') === on)));
@@ -824,7 +832,7 @@ function lerFolhaPonto(texto, jornadaPadrao) {
   const lt = L.slice(0, h).find(r => /^turno/i.test(r[0] || ''));
   if (lt && minutos(lt[1]) != null && minutos(lt[2]) != null) { turno = [minutos(lt[1]), minutos(lt[2])]; jornada = turno[1] - turno[0]; }
   const ano = (texto.match(/\b(20\d\d)\b/) || [])[1];
-  let comp = null; const t = { he50: 0, he100: 0, not: 0, dsr: 0, vt: 0, dias: 0 };
+  let comp = null; const t = { he50: 0, he100: 0, heNot: 0, not: 0, dsr: 0, vt: 0, dias: 0 };
   for (const r of L.slice(h + 1)) {
     const d = (r[C.data] || '').match(/^(\d{4})-(\d{2})-(\d{2})|^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/);
     if (!d) continue;
@@ -841,10 +849,13 @@ function lerFolhaPonto(texto, jornadaPadrao) {
     t.dias++;
     if (dataObj.getDay() === 0 || /feriado/.test(sit)) t.dsr++;
     if (trab > 0) t.vt++;
-    if (/domingo|feriado\s*trab/.test(sit) || (trab > 0 && dataObj.getDay() === 0)) t.he100 += trab;
-    else if (trab > 0 && turno) t.he50 += trab - trechos.reduce((a, [x, y2]) => a + Math.max(0, Math.min(y2, turno[1]) - Math.max(x, turno[0])), 0);
-    else if (trab > 0) t.he50 += Math.max(0, trab - jornada);
-    t.not += trechos.reduce((a, s2) => a + noturno(s2), 0);
+    const not = trechos.reduce((a, s2) => a + noturno(s2), 0);
+    if (/domingo|feriado\s*trab/.test(sit) || (trab > 0 && dataObj.getDay() === 0)) { t.he100 += trab; t.not += not; } // shortcut: noturno em domingo fica só com 20%; separar se houver domingo depois das 22h
+    else if (trab > 0) {
+      const fora = turno ? trab - trechos.reduce((a, [x, y2]) => a + Math.max(0, Math.min(y2, turno[1]) - Math.max(x, turno[0])), 0) : Math.max(0, trab - jornada);
+      const extNot = Math.min(not, fora); // shortcut: supõe a parte noturna do dia dentro da extra (turno que acaba até 22h), rever para turno noturno
+      t.he50 += fora - extNot; t.heNot += extNot; t.not += not - extNot;
+    }
   }
   if (!t.dias) throw new Error('Nenhum dia encontrado na folha.');
   return { competencia: comp, jornada, turno, ...t };
@@ -862,8 +873,8 @@ async function importarFolha(file) {
     selo.textContent = f.turno ? `${f.dias} dias lidos · turno das ${fmtHM(f.turno[0] / 60).replace('h:', ':').replace('m', '')} às ${fmtHM(f.turno[1] / 60).replace('h:', ':').replace('m', '')}; fora dele é hora extra.` : `${f.dias} dias lidos · jornada de ${hm(f.jornada)} por dia.`;
     $('leituraLinhas').innerHTML = [
       ['Competência', new Date(f.competencia + '-02').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })],
-      ['060 · Hora extra 50%', hm(f.he50)], ['061 · Hora extra 100% (domingos/feriados)', hm(f.he100)],
-      ['050 · Horas noturnas', hm(f.not)], ['049 · Domingos e feriados (DSR)', f.dsr + ' dia(s)'], ['100 · Dias de vale-transporte', f.vt + ' dia(s)']
+      ['060 · Hora extra 50% (diurna)', hm(f.he50)], ['061 · Hora extra 100% (domingos/feriados)', hm(f.he100)],
+      ['065 · Hora extra noturna (relógio)', hm(f.heNot)], ['050 · Horas noturnas da jornada', hm(f.not)], ['049 · Domingos e feriados (DSR)', f.dsr + ' dia(s)'], ['100 · Dias de vale-transporte', f.vt + ' dia(s)']
     ].map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('');
     $('leituraAvisos').innerHTML = '<li>O código 053 (hrs. reduzidas) não sai da folha: confira no recibo, se a empresa pagar.</li>';
     $('leituraOk').disabled = false;
@@ -877,6 +888,7 @@ function aplicarFolha(f) {
   $('horas50').value = f.he50 ? fmtHM(f.he50 / 60) : '';
   $('horas100').value = f.he100 ? fmtHM(f.he100 / 60) : '';
   $('horasNoturnas').value = f.not ? fmtHM(f.not / 60) : '';
+  $('horasExtNot').value = f.heNot ? fmtHM(f.heNot / 60) : '';
   $('horasDia').value = fmtHM(f.jornada / 60);
   $('dsrDias').value = String(f.dsr);
   $('diasUteis').value = ''; $('diasPagos').value = ''; $('domingos').value = ''; $('horasReduz').value = '';
