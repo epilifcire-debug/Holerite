@@ -328,7 +328,7 @@ dialog#leitura::backdrop{background:rgba(20,24,31,.45)}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.7.0';
+const APP_VERSION = 'v2.7.1';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas oficiais por competência ===== */
@@ -817,9 +817,12 @@ function lerFolhaPonto(texto, jornadaPadrao) {
   if (h < 0) throw new Error('Não achei a linha de títulos (Data, Entrada, Saída…).');
   const col = re => L[h].findIndex(c => re.test(c));
   const C = { data: col(/^data$/i), sit: col(/situa/i), ent: col(/^entrada$/i), si: col(/sa[ií]da\s*intervalo/i), vi: col(/volta/i), sai: col(/^sa[ií]da$/i), xi: col(/extra\s*in/i), xf: col(/extra\s*fim/i) };
-  let jornada = jornadaPadrao;
+  let jornada = jornadaPadrao, turno = null;
   const lj = L.slice(0, h).find(r => /jornada/i.test(r[0] || ''));
   if (lj && minutos(lj[1]) != null) jornada = minutos(lj[1]);
+  // "Turno;16:00;22:00": o que for trabalhado fora dessa faixa é hora extra
+  const lt = L.slice(0, h).find(r => /^turno/i.test(r[0] || ''));
+  if (lt && minutos(lt[1]) != null && minutos(lt[2]) != null) { turno = [minutos(lt[1]), minutos(lt[2])]; jornada = turno[1] - turno[0]; }
   const ano = (texto.match(/\b(20\d\d)\b/) || [])[1];
   let comp = null; const t = { he50: 0, he100: 0, not: 0, dsr: 0, vt: 0, dias: 0 };
   for (const r of L.slice(h + 1)) {
@@ -839,11 +842,12 @@ function lerFolhaPonto(texto, jornadaPadrao) {
     if (dataObj.getDay() === 0 || /feriado/.test(sit)) t.dsr++;
     if (trab > 0) t.vt++;
     if (/domingo|feriado\s*trab/.test(sit) || (trab > 0 && dataObj.getDay() === 0)) t.he100 += trab;
+    else if (trab > 0 && turno) t.he50 += trab - trechos.reduce((a, [x, y2]) => a + Math.max(0, Math.min(y2, turno[1]) - Math.max(x, turno[0])), 0);
     else if (trab > 0) t.he50 += Math.max(0, trab - jornada);
     t.not += trechos.reduce((a, s2) => a + noturno(s2), 0);
   }
   if (!t.dias) throw new Error('Nenhum dia encontrado na folha.');
-  return { competencia: comp, jornada, ...t };
+  return { competencia: comp, jornada, turno, ...t };
 }
 
 let folhaLida = null;
@@ -855,7 +859,7 @@ async function importarFolha(file) {
     folhaLida = lerFolhaPonto(await file.text(), jornadaTela > 0 ? Math.round(jornadaTela * 60) : 345);
     const f = folhaLida, hm = m => fmtHM(m / 60);
     selo.className = 'selo ok';
-    selo.textContent = `${f.dias} dias lidos · jornada de ${hm(f.jornada)} por dia.`;
+    selo.textContent = f.turno ? `${f.dias} dias lidos · turno das ${fmtHM(f.turno[0] / 60).replace('h:', ':').replace('m', '')} às ${fmtHM(f.turno[1] / 60).replace('h:', ':').replace('m', '')}; fora dele é hora extra.` : `${f.dias} dias lidos · jornada de ${hm(f.jornada)} por dia.`;
     $('leituraLinhas').innerHTML = [
       ['Competência', new Date(f.competencia + '-02').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })],
       ['060 · Hora extra 50%', hm(f.he50)], ['061 · Hora extra 100% (domingos/feriados)', hm(f.he100)],
