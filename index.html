@@ -329,7 +329,7 @@ dialog#leitura::backdrop{background:rgba(20,24,31,.45)}
 
 <script>
 'use strict';
-const APP_VERSION = 'v2.8.0';
+const APP_VERSION = 'v2.8.1';
 document.getElementById('appVersion').textContent = APP_VERSION;
 
 /* ===== Tabelas oficiais por competência ===== */
@@ -858,6 +858,9 @@ function lerFolhaPonto(texto, jornadaPadrao) {
     }
   }
   if (!t.dias) throw new Error('Nenhum dia encontrado na folha.');
+  // dias úteis do DSR = dias do mês − domingos e feriados; o arquivo pode trazer a linha "Dias úteis;23"
+  const lu = L.slice(0, h).find(r => /^dias\s*.teis/i.test(r[0] || ''));
+  t.diasUteis = lu && /^\d+$/.test(lu[1] || '') ? Number(lu[1]) : t.dias - t.dsr;
   return { competencia: comp, jornada, turno, ...t };
 }
 
@@ -874,7 +877,7 @@ async function importarFolha(file) {
     $('leituraLinhas').innerHTML = [
       ['Competência', new Date(f.competencia + '-02').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })],
       ['060 · Hora extra 50% (diurna)', hm(f.he50)], ['061 · Hora extra 100% (domingos/feriados)', hm(f.he100)],
-      ['065 · Hora extra noturna (relógio)', hm(f.heNot)], ['050 · Horas noturnas da jornada', hm(f.not)], ['049 · Domingos e feriados (DSR)', f.dsr + ' dia(s)'], ['100 · Dias de vale-transporte', f.vt + ' dia(s)']
+      ['065 · Hora extra noturna (relógio)', hm(f.heNot)], ['050 · Horas noturnas da jornada', hm(f.not)], ['049 · Domingos e feriados (DSR)', f.dsr + ' dia(s)'], ['Dias úteis do mês', f.diasUteis + ' dia(s)'], ['100 · Dias de vale-transporte', f.vt + ' dia(s)']
     ].map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join('');
     $('leituraAvisos').innerHTML = '<li>O código 053 (hrs. reduzidas) não sai da folha: confira no recibo, se a empresa pagar.</li>';
     $('leituraOk').disabled = false;
@@ -891,7 +894,7 @@ function aplicarFolha(f) {
   $('horasExtNot').value = f.heNot ? fmtHM(f.heNot / 60) : '';
   $('horasDia').value = fmtHM(f.jornada / 60);
   $('dsrDias').value = String(f.dsr);
-  $('diasUteis').value = ''; $('diasPagos').value = ''; $('domingos').value = ''; $('horasReduz').value = '';
+  $('diasUteis').value = String(f.diasUteis); $('diasPagos').value = ''; $('domingos').value = ''; $('horasReduz').value = '';
   if (f.vt) { setVT(true); $('diasVT').value = String(f.vt); }
   atualizar();
 }
